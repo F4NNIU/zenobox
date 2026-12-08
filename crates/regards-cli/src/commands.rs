@@ -1,5 +1,5 @@
-//! The CLI's mail commands, made from [`tools::TOOLS`]: `regards search
-//! garden`, `regards read 42`, `regards archive 42 43`. Each runs one tool;
+//! The CLI's mail commands, made from [`tools::TOOLS`]: `zenobox search
+//! garden`, `zenobox read 42`, `zenobox archive 42 43`. Each runs one tool;
 //! with `--json` it prints the tool's result as is (the same JSON the MCP
 //! server gives), otherwise a short text for people.
 
@@ -30,7 +30,7 @@ Needs the account's agent access: {}. {}",
         if tool.read_only {
             "Changes nothing."
         } else {
-            "Changes mail; shown in Regards › Settings › Agents."
+            "Changes mail; shown in Zenobox › Settings › Agents."
         },
     ));
     for param in tool.params {
@@ -111,8 +111,8 @@ pub(crate) fn print(tool: &Tool, outcome: &Outcome, as_json: bool) -> ExitCode {
                 let description = held["description"].as_str().unwrap_or("this");
                 let id = &held["hold_id"];
                 println!(
-                    "Waiting for your approval in Regards: {description} (hold {id}). \
-                     See what became of it with `regards hold {id}`."
+                    "Waiting for your approval in Zenobox: {description} (hold {id}). \
+                     See what became of it with `zenobox hold {id}`."
                 );
             }
             ExitCode::SUCCESS
@@ -266,7 +266,7 @@ fn human(tool: &Tool, result: &Value) -> String {
             out
         }
         _ => match result.get("undo").and_then(|undo| undo.get("description")) {
-            Some(done) => format!("{} (undoable in Regards).", text(done)),
+            Some(done) => format!("{} (undoable in Zenobox).", text(done)),
             None => serde_json::to_string_pretty(result).unwrap_or_default(),
         },
     }
@@ -284,7 +284,7 @@ mod tests {
     use super::*;
 
     fn matches(line: &[&str]) -> (String, ArgMatches) {
-        let app = Command::new("regards").subcommands(all());
+        let app = Command::new("zenobox").subcommands(all());
         let matches = app.try_get_matches_from(line).unwrap();
         let (name, sub) = matches.subcommand().unwrap();
         (name.to_owned(), sub.clone())
@@ -292,20 +292,20 @@ mod tests {
 
     #[test]
     fn command_lines_become_tool_arguments() {
-        let (name, sub) = matches(&["regards", "search", "garden", "from:lena", "--limit", "5"]);
+        let (name, sub) = matches(&["zenobox", "search", "garden", "from:lena", "--limit", "5"]);
         let (tool, args) = parse(&name, &sub).unwrap();
         assert_eq!(tool.name, "search");
         assert_eq!(args["query"], "garden from:lena");
         assert_eq!(args["limit"], 5);
 
-        let (name, sub) = matches(&["regards", "archive", "4", "5"]);
+        let (name, sub) = matches(&["zenobox", "archive", "4", "5"]);
         assert_eq!(parse(&name, &sub).unwrap().1["message_ids"], json!([4, 5]));
 
-        let (name, sub) = matches(&["regards", "mark", "4", "--read", "false"]);
+        let (name, sub) = matches(&["zenobox", "mark", "4", "--read", "false"]);
         assert_eq!(parse(&name, &sub).unwrap().1["read"], false);
 
         let (name, sub) = matches(&[
-            "regards",
+            "zenobox",
             "write",
             "--account-id",
             "a1",
@@ -319,10 +319,10 @@ mod tests {
         assert_eq!(tool.name, "write");
         assert_eq!(args["to"].as_array().unwrap().len(), 2);
 
-        let (name, sub) = matches(&["regards", "set-aside", "9", "--aside", "true"]);
+        let (name, sub) = matches(&["zenobox", "set-aside", "9", "--aside", "true"]);
         assert_eq!(parse(&name, &sub).unwrap().0.name, "set_aside");
-        let refused = Command::new("regards").subcommands(all()).try_get_matches_from([
-            "regards",
+        let refused = Command::new("zenobox").subcommands(all()).try_get_matches_from([
+            "zenobox",
             "view",
             "--account-id",
             "a1",
@@ -368,7 +368,7 @@ mod tests {
                 archive,
                 &json!({ "moved": 2, "undo": { "id": 1, "description": "Archived 2 messages" } })
             ),
-            "Archived 2 messages (undoable in Regards)."
+            "Archived 2 messages (undoable in Zenobox)."
         );
     }
 }

@@ -5,8 +5,8 @@ import { eraseEverything } from "./support";
 import { t } from "./i18n";
 
 /**
- * Support › This computer › Remove everything: what Regards keeps here,
- * gone in one step after asking, naming what goes. Then Regards quits, and
+ * Support › This computer › Remove everything: what Zenobox keeps here,
+ * gone in one step after asking, naming what goes. Then Zenobox quits, and
  * its next start is a first run. Mail on the servers is not touched.
  */
 export function EraseEverything({ confirm }: { confirm: (request: ConfirmRequest) => Promise<boolean> }) {
@@ -18,8 +18,8 @@ export function EraseEverything({ confirm }: { confirm: (request: ConfirmRequest
       title: t("Remove everything from this computer?"),
       body:
         t("Your passwords, sign-ins and AI key leave this computer's credential store. Then all mail, drafts and the Outbox go ") +
-        "(messages waiting there are not sent), with the settings and the logs, and Regards no longer starts at login. " +
-        t("Regards then closes; next time it starts as new. Your mail on the servers stays as it is."),
+        "(messages waiting there are not sent), with the settings and the logs, and Zenobox no longer starts at login. " +
+        t("Zenobox then closes; next time it starts as new. Your mail on the servers stays as it is."),
       confirm: t("Remove everything"),
       danger: true,
     });
@@ -52,9 +52,9 @@ export function EraseEverything({ confirm }: { confirm: (request: ConfirmRequest
           <strong>{t("Remove everything from this computer")}</strong>
           <span role="status">
             {state === "removing"
-              ? t("Removing… Regards closes when it is done.")
+              ? t("Removing… Zenobox closes when it is done.")
               : state === "removed"
-                ? t("Removed. Regards closes now.")
+                ? t("Removed. Zenobox closes now.")
                 : t("Passwords and sign-ins, mail, drafts, the Outbox, settings and logs. Your mail on the servers stays.")}
           </span>
         </span>

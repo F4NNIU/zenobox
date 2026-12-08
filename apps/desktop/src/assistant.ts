@@ -152,7 +152,7 @@ export function describeProblem(check: AssistantCheck, local: boolean): string {
     case "busy":
       return t("The server is busy or over its limits. Try again in a moment.");
     default:
-      return check.detail ?? t("The server gave an answer Regards cannot read.");
+      return check.detail ?? t("The server gave an answer Zenobox cannot read.");
   }
 }
 

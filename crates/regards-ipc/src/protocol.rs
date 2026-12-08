@@ -94,7 +94,7 @@ pub mod methods {
     pub const MESSAGE_LIST: &str = "message.list";
     /// One message with its body, downloading it if needed. `ui` only for now.
     pub const MESSAGE_GET: &str = "message.get";
-    /// The stored message a `regards://message-id/…` link names, by its
+    /// The stored message a `zenobox://message-id/…` link names, by its
     /// Message-ID ([`MessageLocateParams`] → [`MessageLocateResult`]). `ui` only.
     pub const MESSAGE_LOCATE: &str = "message.locate";
     /// The invitation a message carries (iMIP), if it carries one
@@ -1395,7 +1395,7 @@ pub struct MessageDetail {
     pub images_from_sender: bool,
     pub attachments: Vec<Attachment>,
     /// A link that opens it in Regards: by its Message-ID
-    /// (`regards://message-id/…`), so it still works once the message has
+    /// (`zenobox://message-id/…`), so it still works once the message has
     /// moved; by its number without one.
     #[serde(default)]
     pub link: String,
@@ -1452,7 +1452,7 @@ pub struct InvitationRespondParams {
 /// Parameters of [`methods::MESSAGE_LOCATE`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MessageLocateParams {
-    /// Without angle brackets, as in a `regards://message-id/…` link (decoded).
+    /// Without angle brackets, as in a `zenobox://message-id/…` link (decoded).
     pub message_id: String,
 }
 

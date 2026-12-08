@@ -63,7 +63,7 @@ const ACTIONS: Record<string, string> = {
 /** Which requests the list shows: all, those of one kind, or the refused ones. */
 type Filter = "all" | ActivityKind | "refused";
 const FILTERS: { id: Filter; label: string; none: string }[] = [
-  { id: "all", label: t("Everything"), none: t("No agent has used Regards yet. What they do will be listed here.") },
+  { id: "all", label: t("Everything"), none: t("No agent has used Zenobox yet. What they do will be listed here.") },
   { id: "reading", label: t("Reading"), none: t("No agent has read any mail.") },
   { id: "sorting", label: t("Sorting"), none: t("No agent has moved or marked any mail.") },
   { id: "sending", label: t("Sending"), none: t("No agent has written or sent anything.") },

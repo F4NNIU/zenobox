@@ -553,14 +553,14 @@ pub(crate) async fn get(state: &State, params: MessageRef) -> Result<Value, RpcE
     }))
 }
 
-/// `regards://message-id/…` for a message with a Message-ID (percent-encoded
-/// but for unreserved characters and `@`), else `regards://message/<id>`.
+/// `zenobox://message-id/…` for a message with a Message-ID (percent-encoded
+/// but for unreserved characters and `@`), else `zenobox://message/<id>`.
 fn link(id: i64, message_id: Option<&str>) -> String {
     use std::fmt::Write;
     let Some(message_id) = message_id.filter(|message_id| !message_id.is_empty()) else {
-        return format!("regards://message/{id}");
+        return format!("zenobox://message/{id}");
     };
-    let mut link = String::from("regards://message-id/");
+    let mut link = String::from("zenobox://message-id/");
     for byte in message_id.bytes() {
         if byte.is_ascii_alphanumeric() || b"-._~@".contains(&byte) {
             link.push(char::from(byte));
@@ -571,7 +571,7 @@ fn link(id: i64, message_id: Option<&str>) -> String {
     link
 }
 
-/// `message.locate`: the stored copy a `regards://message-id/…` link opens.
+/// `message.locate`: the stored copy a `zenobox://message-id/…` link opens.
 pub(crate) async fn locate(state: &State, params: MessageLocateParams) -> Result<Value, RpcError> {
     let id = state
         .store
@@ -1145,10 +1145,10 @@ mod tests {
     fn a_link_names_the_message_by_its_message_id_when_it_has_one() {
         assert_eq!(
             link(7, Some("CA+abc/1=x@mail.example.test")),
-            "regards://message-id/CA%2Babc%2F1%3Dx@mail.example.test"
+            "zenobox://message-id/CA%2Babc%2F1%3Dx@mail.example.test"
         );
-        assert_eq!(link(7, None), "regards://message/7");
-        assert_eq!(link(7, Some("")), "regards://message/7");
+        assert_eq!(link(7, None), "zenobox://message/7");
+        assert_eq!(link(7, Some("")), "zenobox://message/7");
     }
 
     #[test]

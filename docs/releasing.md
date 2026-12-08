@@ -1,21 +1,21 @@
-# Releasing Regards
+# Releasing Zenobox
 
 For maintainers. A release is a set of installers on a GitHub release, built by the [Release workflow](../.github/workflows/release.yml) from a version tag.
 
 ## What a bundle holds
 
 Each installer contains:
-- **The app** (`regards-desktop`, the Tauri shell around the React UI);
-- **The `regards` program:** the daemon, the CLI and the MCP server.
+- **The app** (`zenobox-desktop`, the Tauri shell around the React UI);
+- **The `zenobox` program:** the daemon, the CLI and the MCP server.
 
-The app starts the daemon from the `regards` next to its own executable (`regards_ipc::launcher::sibling_program`). Tauri puts it there as a *sidecar*:
+The app starts the daemon from the `zenobox` next to its own executable (`regards_ipc::launcher::sibling_program`). Tauri puts it there as a *sidecar*:
 - `npm run release` builds with [`tauri.release.json`](../apps/desktop/src-tauri/tauri.release.json) over the usual configuration.
-- [`scripts/sidecar.mjs`](../apps/desktop/scripts/sidecar.mjs) first builds `regards` for the target, and places it where Tauri expects it: `src-tauri/binaries/regards-<target triple>`, which is git-ignored.
+- [`scripts/sidecar.mjs`](../apps/desktop/scripts/sidecar.mjs) first builds `zenobox` for the target, and places it where Tauri expects it: `src-tauri/binaries/zenobox-<target triple>`, which is git-ignored.
 
 - [`scripts/licences.mjs`](../apps/desktop/scripts/licences.mjs) writes the third-party licence list that Support › Licences shows. It runs [cargo-about](https://github.com/EmbarkStudios/cargo-about) with the root [`about.toml`](../about.toml), and puts the result in `public/licences/rust.json`, which is git-ignored. A release needs cargo-about (`cargo install cargo-about --version =0.9.2 --locked --features cli`), and the workflow installs it.
 - [`scripts/licences-npm.mjs`](../apps/desktop/scripts/licences-npm.mjs) does the same for the web packages the window ships (the production npm dependencies, as installed), into `public/licences/npm.json`, also git-ignored. It needs nothing beyond npm.
 
-Development builds don't need any of this: Cargo builds `regards` into the same folder as the app, and without cargo-about the licence list is empty.
+Development builds don't need any of this: Cargo builds `zenobox` into the same folder as the app, and without cargo-about the licence list is empty.
 
 ## Cutting a release
 
@@ -31,7 +31,7 @@ Development builds don't need any of this: Cargo builds `regards` into the same 
    - checks that the tag matches the version;
    - creates a **draft** release;
    - builds:
-     - **Windows, x64 and ARM64:** the NSIS installer, one for each. Its [hooks](../apps/desktop/src-tauri/windows/hooks.nsh) close the app and run `regards daemon stop` before files are replaced or removed, because in background mode the daemon keeps running, and Windows won't replace a running program. If something else still holds `regards.exe` (an agent's `regards mcp`), the installer asks to close it and try again, and a silent install stops with exit code 2 instead of replacing only some of the files. An MSI would need the same, so none is built. The installer speaks English and French, and follows the language of Windows. When *Delete the application data* is ticked, the uninstaller runs `regards erase` (a hidden command, refused while a daemon runs): the passwords in the credential store, the mail, the settings and the logs go, as with Support › Remove everything;
+     - **Windows, x64 and ARM64:** the NSIS installer, one for each. Its [hooks](../apps/desktop/src-tauri/windows/hooks.nsh) close the app and run `zenobox daemon stop` before files are replaced or removed, because in background mode the daemon keeps running, and Windows won't replace a running program. If something else still holds `zenobox.exe` (an agent's `zenobox mcp`), the installer asks to close it and try again, and a silent install stops with exit code 2 instead of replacing only some of the files. An MSI would need the same, so none is built. The installer speaks English and French, and follows the language of Windows. When *Delete the application data* is ticked, the uninstaller runs `zenobox erase` (a hidden command, refused while a daemon runs): the passwords in the credential store, the mail, the settings and the logs go, as with Support › Remove everything;
      - **macOS:** Apple silicon and Intel, as DMG;
      - **Linux, x64 and ARM64:** deb, rpm and AppImage, built on Ubuntu 22.04 so they run on more systems;
 
@@ -52,7 +52,7 @@ To build one bundle locally: `cd apps/desktop && npm run release`, optionally wi
 For every installer and package, the workflow records a *build attestation*: a signed statement, kept by GitHub, that the file was built by this repository's Release workflow from that tag. It applies on every system, signed or not. With the [GitHub CLI](https://cli.github.com):
 
 ```
-gh attestation verify Regards_0.4.0_x64-setup.exe --repo lucienPochon/regards
+gh attestation verify Regards_0.4.0_x64-setup.exe --repo lucienPochon/zenobox
 ```
 
 It fails for a file that was changed, or built anywhere else. Releases up to 0.3.0 have no attestation.
@@ -73,7 +73,7 @@ In the app (`apps/desktop/src-tauri/src/updates.rs`):
 - **Asked once:** the app asks the person whether to check for updates. It doesn't check until they say yes, because a check tells GitHub the computer's address ([privacy](privacy.md)).
 - **When on:** it asks GitHub's API for the latest release once a day.
 - **When there is a later version:** a later release (not a draft or pre-release, with a page in this repository) is told once, by a notification and the `update_available` event.
-- **Installing it:** in Settings › About, *Install and restart* downloads the new version, checks its signature, installs it and starts Regards again. This is [Tauri's updater](https://v2.tauri.app/plugin/updater/), used from Rust only. Nothing is downloaded before the person asks. If installing fails, or in a copy that can't replace itself (a development build), *Download* opens the release page instead.
+- **Installing it:** in Settings › About, *Install and restart* downloads the new version, checks its signature, installs it and starts Zenobox again. This is [Tauri's updater](https://v2.tauri.app/plugin/updater/), used from Rust only. Nothing is downloaded before the person asks. If installing fails, or in a copy that can't replace itself (a development build), *Download* opens the release page instead.
 
 Publishing a release (above) is all it takes for installed copies to learn of it and install it. Versions up to 0.3.0 have no updater: they are told of a later version, and the person downloads it.
 

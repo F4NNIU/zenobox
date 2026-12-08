@@ -17,13 +17,13 @@ pub struct Endpoint {
 impl Endpoint {
     /// Endpoint of the daemon that owns `dirs`.
     ///
-    /// - Windows: `\\.\pipe\regards-<scope id>`
+    /// - Windows: `\\.\pipe\zenobox-<scope id>`
     /// - Unix: `<data dir>/run/daemon.sock`
     pub fn for_dirs(dirs: &DataDirs) -> Self {
         #[cfg(windows)]
         {
             Self {
-                pipe_name: format!(r"\\.\pipe\regards-{}", dirs.scope_id()),
+                pipe_name: format!(r"\\.\pipe\zenobox-{}", dirs.scope_id()),
             }
         }
         #[cfg(unix)]
@@ -68,7 +68,7 @@ mod tests {
         let b = Endpoint::for_dirs(&DataDirs::at("/tmp/two"));
         assert_ne!(a, b);
         #[cfg(windows)]
-        assert!(a.pipe_name().starts_with(r"\\.\pipe\regards-"));
+        assert!(a.pipe_name().starts_with(r"\\.\pipe\zenobox-"));
         #[cfg(unix)]
         assert!(a.socket_path().ends_with("run/daemon.sock"));
     }

@@ -15,7 +15,7 @@ import { Toggle } from "./SettingsControls";
 import { appLocale, t } from "./i18n";
 
 /**
- * Whether Regards checks for updates, the running version and any newer one,
+ * Whether Zenobox checks for updates, the running version and any newer one,
  * kept current when a daily check finds one.
  */
 export function useUpdateStatus() {
@@ -97,7 +97,7 @@ export function AboutUpdates() {
         </span>
         <span className="option-text">
           <strong>{t("Check for updates automatically")}</strong>
-          <span>{t("Once a day, Regards asks GitHub for the latest version. GitHub sees this computer's address; nothing else is sent.")}</span>
+          <span>{t("Once a day, Zenobox asks GitHub for the latest version. GitHub sees this computer's address; nothing else is sent.")}</span>
         </span>
         <span className="option-control">
           <Toggle label={t("Check for updates automatically")} on={status.checks === true} onChange={choose} />
@@ -126,11 +126,11 @@ export function AboutUpdates() {
           <Icon name="check" size={15} />
           <span>
             {available.published_at
-              ? t("Regards {version} is available, released {date}.", {
+              ? t("Zenobox {version} is available, released {date}.", {
                   version: available.version,
                   date: new Date(available.published_at).toLocaleDateString(appLocale()),
                 })
-              : t("Regards {version} is available.", { version: available.version })}
+              : t("Zenobox {version} is available.", { version: available.version })}
           </span>
           {status.can_install && !installFailed ? (
             <button type="button" className="btn small primary" onClick={install} disabled={installing !== null}>
@@ -168,7 +168,7 @@ export function AskUpdates({ onAnswer }: { onAnswer: (on: boolean) => void }) {
       <Icon name="refresh" size={16} />
       <span>
         <strong>{t("Check for updates once a day?")}</strong>
-        <span className="muted">{t("Regards asks GitHub for the latest version, and GitHub sees this computer's address.")}</span>
+        <span className="muted">{t("Zenobox asks GitHub for the latest version, and GitHub sees this computer's address.")}</span>
       </span>
       <button type="button" onClick={() => answer(false)} disabled={busy}>
         {t("No")}

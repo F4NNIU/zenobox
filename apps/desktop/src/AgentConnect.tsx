@@ -5,11 +5,11 @@ import { Icon } from "./icons";
 import { t } from "./i18n";
 
 /** The agent guide, on the project's site. */
-const GUIDE = "https://github.com/lucienPochon/regards/blob/main/docs/agents.md";
+const GUIDE = "https://github.com/lucienPochon/zenobox/blob/main/docs/agents.md";
 
 /**
  * Settings › Agents › Connect an agent: opens the Connect dialog, with each
- * agent's steps. Regards never edits another app's files; the person, or the
+ * agent's steps. Zenobox never edits another app's files; the person, or the
  * agent, does.
  */
 export function AgentConnect() {
@@ -21,7 +21,7 @@ export function AgentConnect() {
         {t("Connect an agent")}
       </h4>
       <p className="muted settings-note">
-        {t("Claude Code, the Claude app, Codex, Cursor and other agents reach your mail through the")} <code>regards</code>{" "}
+        {t("Claude Code, the Claude app, Codex, Cursor and other agents reach your mail through the")} <code>zenobox</code>{" "}
         {t("command. Each has its own steps. Then choose above what it may do with each account.")}
       </p>
       <div className="agent-connect-actions">

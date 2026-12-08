@@ -50,14 +50,14 @@ export function AgentsGate() {
     <div className="agents-gate">
       <Option
         icon="agent"
-        label={t("Agents can use Regards")}
+        label={t("Agents can use Zenobox")}
         description={
           gate.enabled
             ? t("Each account below decides what they may do.")
             : t("Off: every agent request is refused. Each account keeps its level for when you turn this on again.")
         }
       >
-        <Toggle label={t("Agents can use Regards")} on={gate.enabled} onChange={turn} />
+        <Toggle label={t("Agents can use Zenobox")} on={gate.enabled} onChange={turn} />
       </Option>
       {gate.enabled && (
         <div className="option">

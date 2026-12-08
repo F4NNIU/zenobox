@@ -91,7 +91,7 @@ export function printMessages(details: MessageDetail[], title: string): void {
 export type TextPart = { text: string; url?: undefined } | { text: string; url: string };
 
 // https:// addresses, and www. ones written without it. http:// is left as
-// text: only https:// pages are opened from Regards.
+// text: only https:// pages are opened from Zenobox.
 const WEB_ADDRESS = /\bhttps:\/\/[^\s<>"]+|\bwww\.[^\s<>"]+\.[^\s<>"]+/gi;
 
 /** Punctuation that ends a sentence, not the address: "see https://x.test/a." */

@@ -36,7 +36,7 @@ describe("agent apps", () => {
     expect(isFound(app("claude-app"), settings, found)).toBe(false);
   });
 
-  it("are connected once Regards is set up in them, or while connected now", () => {
+  it("are connected once Zenobox is set up in them, or while connected now", () => {
     expect(isConnected(app("claude-code"), null, found)).toBe(true);
     expect(isConnected(app("cursor"), null, found)).toBe(false);
     expect(isConnected(app("codex"), settings, null)).toBe(true);

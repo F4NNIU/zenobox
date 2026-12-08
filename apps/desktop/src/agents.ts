@@ -3,7 +3,7 @@ import { t, tc } from "./i18n";
 
 /**
  * What agents (Claude Code, Codex, Cursor and others, through the
- * `regards` CLI or MCP) may do with an account (ADR-0012). Off until its
+ * `zenobox` CLI or MCP) may do with an account (ADR-0012). Off until its
  * owner allows them; only the app can change it, never an agent.
  */
 export type AgentAccess = "off" | "read" | "triage" | "send";
@@ -12,7 +12,7 @@ export type AgentAccess = "off" | "read" | "triage" | "send";
 export interface AgentsSettings {
   /**
    * On by default. Off, the CLI and MCP get nothing ("agents are turned off
-   * in Regards"), whatever each account allows; the accounts keep their levels.
+   * in Zenobox"), whatever each account allows; the accounts keep their levels.
    */
   enabled: boolean;
   /** Agents connected now. */
@@ -59,7 +59,7 @@ export const AGENT_APPS: AgentApp[] = [
 /** An agent app found on this computer. */
 export interface FoundAgentApp {
   id: AgentApp["id"];
-  /** Regards is set up in it: its skill is installed, or `regards` is one of its MCP servers. */
+  /** Zenobox is set up in it: its skill is installed, or `zenobox` is one of its MCP servers. */
   set_up: boolean;
 }
 
@@ -74,13 +74,13 @@ const connectedNow = (app: AgentApp, settings: AgentsSettings | null) =>
 export const isFound = (app: AgentApp, settings: AgentsSettings | null, found: FoundAgentApp[]) =>
   found.some((entry) => entry.id === app.id) || connectedNow(app, settings);
 
-/** Whether an agent app is connected: Regards is set up in it, or it is connected now. */
+/** Whether an agent app is connected: Zenobox is set up in it, or it is connected now. */
 export const isConnected = (app: AgentApp, settings: AgentsSettings | null, found: FoundAgentApp[] | null) =>
   Boolean(found?.some((entry) => entry.id === app.id && entry.set_up)) || connectedNow(app, settings);
 
-/** Mirrors `regards path --json`: whether agents can run `regards` from a terminal. */
+/** Mirrors `zenobox path --json`: whether agents can run `zenobox` from a terminal. */
 export interface CommandLine {
-  /** `regards` is found on the PATH of new terminals. */
+  /** `zenobox` is found on the PATH of new terminals. */
   on_path: boolean;
   /** The folder it is in. */
   folder: string;
@@ -91,17 +91,17 @@ export interface CommandLine {
 }
 
 /**
- * Where the `regards` command stands; `add` puts its folder on the user's
+ * Where the `zenobox` command stands; `add` puts its folder on the user's
  * Path, `remove` takes it off (Windows). Takes a few seconds when it changes
  * something: running apps are told. Terminals opened afterwards find it.
  */
 export const commandLine = (change?: "add" | "remove") =>
   invoke<CommandLine>("command_line", { change: change ?? null });
 
-/** Open Cursor, asking it to add Regards as an MCP server: the person confirms there. */
+/** Open Cursor, asking it to add Zenobox as an MCP server: the person confirms there. */
 export const addToCursor = () => invoke<void>("add_to_cursor");
 
-/** Open LM Studio, asking it to add Regards as an MCP server: the person confirms there. */
+/** Open LM Studio, asking it to add Zenobox as an MCP server: the person confirms there. */
 export const addToLmStudio = () => invoke<void>("add_to_lm_studio");
 
 /** Open Claude Code or the Claude app with a request ready to send (nothing is sent until the person does). */

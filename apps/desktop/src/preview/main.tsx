@@ -56,7 +56,7 @@ createRoot(tour).render(<Tour />);
 // the Tour: wait:ms, click:css, right:css (right-click), text:css=words (click the first match
 // containing the words), see:css=words (scroll it into view), hover:css (the pointer over it), key:Mod+Shift+k (Mod is Ctrl, or Cmd on a Mac; sent to the focused
 // element), type:words (into the focused field), settings:Page (open Settings at that page),
-// call:drop (files dropped on the window), call:link=hold:2 (a regards:// link).
+// call:drop (files dropped on the window), call:link=hold:2 (a zenobox:// link).
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 const hooks = window as unknown as { regardsDropFiles: (holdMs?: number) => void; regardsOpenLink: (link: string) => void };

@@ -1,5 +1,5 @@
 /** The folders messages were last moved or copied to, by account, newest first; remembered on this computer. */
-const KEY = "regards.recentFolders";
+const KEY = "zenobox.recentFolders";
 const KEEP = 3;
 
 function load(): Record<string, number[]> {

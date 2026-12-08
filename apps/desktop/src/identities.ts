@@ -29,7 +29,7 @@ export const setVoice = (id: number, voice: string, on: boolean) =>
 
 /** The one-line request to hand an agent so it learns a voice from the person's sent mail (ADR-0020 §3). */
 export const learnVoicePrompt = (email: string) =>
-  `Learn how I write from my sent mail at ${email} and suggest it as my voice in Regards.`;
+  `Learn how I write from my sent mail at ${email} and suggest it as my voice in Zenobox.`;
 
 /** An account's identities, the default first. */
 export const listIdentities = (accountId: string) =>

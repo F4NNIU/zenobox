@@ -1,27 +1,27 @@
 //! Per-user data locations.
 //!
 //! One daemon owns one data directory (ADR-0005). The default is the platform's
-//! per-user local data directory; `REGARDS_DATA_DIR` overrides it for
+//! per-user local data directory; `ZENOBOX_DATA_DIR` overrides it for
 //! development and tests, so isolated instances never touch real data.
 
 use std::path::{Path, PathBuf};
 
 /// Environment variable that overrides the data directory.
-pub const DATA_DIR_ENV: &str = "REGARDS_DATA_DIR";
+pub const DATA_DIR_ENV: &str = "ZENOBOX_DATA_DIR";
 
 /// Directory name used inside the platform data directory.
-const APP_DIR_NAME: &str = "Regards";
+const APP_DIR_NAME: &str = "Zenobox";
 
-/// Locations used by one Regards instance.
+/// Locations used by one Zenobox instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DataDirs {
     data: PathBuf,
 }
 
 impl DataDirs {
-    /// Resolve the data directory from `REGARDS_DATA_DIR` or the platform default:
-    /// `%LOCALAPPDATA%\Regards` on Windows, `~/Library/Application Support/Regards`
-    /// on macOS and `$XDG_DATA_HOME/Regards` (usually `~/.local/share/Regards`) on Linux.
+    /// Resolve the data directory from `ZENOBOX_DATA_DIR` or the platform default:
+    /// `%LOCALAPPDATA%\Zenobox` on Windows, `~/Library/Application Support/Zenobox`
+    /// on macOS and `$XDG_DATA_HOME/Zenobox` (usually `~/.local/share/Zenobox`) on Linux.
     pub fn resolve() -> Result<Self, PathError> {
         if let Some(dir) = std::env::var_os(DATA_DIR_ENV).filter(|v| !v.is_empty()) {
             return Ok(Self::at(dir));
@@ -106,8 +106,8 @@ impl DataDirs {
     }
 
     /// Whether `path` is a program the Windows installer put here: it
-    /// installs into this same folder (`%LOCALAPPDATA%\Regards`). Nothing
-    /// Regards keeps is an `.exe` at the top of its data, so removing the
+    /// installs into this same folder (`%LOCALAPPDATA%\Zenobox`). Nothing
+    /// Zenobox keeps is an `.exe` at the top of its data, so removing the
     /// data leaves these alone.
     pub fn is_program(&self, path: &Path) -> bool {
         path.parent() == Some(self.data.as_path())
@@ -116,7 +116,7 @@ impl DataDirs {
                 .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"))
     }
 
-    /// Remove what Regards keeps here, all but `keep` and the programs
+    /// Remove what Zenobox keeps here, all but `keep` and the programs
     /// ([`DataDirs::is_program`]). The number of entries that would not go.
     pub fn remove_kept(&self, keep: &[PathBuf]) -> usize {
         let Ok(entries) = std::fs::read_dir(&self.data) else {

@@ -1,4 +1,4 @@
-//! `regards path`: whether this command is on the PATH that new terminals
+//! `zenobox path`: whether this command is on the PATH that new terminals
 //! get, so an agent (Claude Code, Codex, Cursor…) can run it from anywhere
 //! (docs/agents.md § 4). On Windows it puts its own folder on the user's
 //! Path, or takes it off; the uninstaller takes it off too. Elsewhere the
@@ -10,11 +10,11 @@ use serde_json::{Value, json};
 
 /// Where the command stands.
 pub(crate) struct Status {
-    /// `regards` is found on the PATH of new terminals.
+    /// `zenobox` is found on the PATH of new terminals.
     pub(crate) on_path: bool,
     /// The folder this program is in.
     pub(crate) folder: PathBuf,
-    /// Whether `regards path add` can put it there (Windows).
+    /// Whether `zenobox path add` can put it there (Windows).
     pub(crate) can_add: bool,
     /// Whether this call changed the Path.
     pub(crate) changed: bool,
@@ -33,14 +33,14 @@ impl Status {
     pub(crate) fn text(&self, program: &Path, change: Option<Change>) -> String {
         match (change.filter(|_| self.changed), self.on_path, self.can_add) {
             (Some(Change::Add), _, _) => format!(
-                "Added {} to your Path. Terminals opened from now on find `regards`; restart the apps already open.",
+                "Added {} to your Path. Terminals opened from now on find `zenobox`; restart the apps already open.",
                 self.folder.display()
             ),
             (Some(Change::Remove), _, _) => format!("Took {} off your Path.", self.folder.display()),
-            (None, true, _) => "`regards` is on your PATH.".into(),
-            (None, false, true) => "`regards` is not on your Path. Run `regards path add` to put it there.".into(),
+            (None, true, _) => "`zenobox` is on your PATH.".into(),
+            (None, false, true) => "`zenobox` is not on your Path. Run `zenobox path add` to put it there.".into(),
             (None, false, false) => format!(
-                "`regards` is not on your PATH. Link it into a folder on it, for example:\n  sudo ln -sf \"{}\" /usr/local/bin/regards",
+                "`zenobox` is not on your PATH. Link it into a folder on it, for example:\n  sudo ln -sf \"{}\" /usr/local/bin/zenobox",
                 program.display()
             ),
         }
@@ -48,7 +48,7 @@ impl Status {
 }
 
 /// The program's name in a folder.
-const PROGRAM: &str = if cfg!(windows) { "regards.exe" } else { "regards" };
+const PROGRAM: &str = if cfg!(windows) { "zenobox.exe" } else { "zenobox" };
 
 /// `%NAME%` in a Path entry, from the environment; unknown names are kept.
 #[cfg(any(windows, test))]
@@ -129,7 +129,7 @@ pub(crate) fn run(program: &Path, change: Option<Change>) -> anyhow::Result<Stat
     })
 }
 
-/// What `regards path` changes.
+/// What `zenobox path` changes.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Change {
     Add,
@@ -162,7 +162,7 @@ mod registry {
         std::env::var(name).ok()
     }
 
-    /// Whether a folder on the user's or the computer's Path holds `regards`,
+    /// Whether a folder on the user's or the computer's Path holds `zenobox`,
     /// as stored now (this program's own PATH may be older).
     pub(super) fn on_path() -> Option<bool> {
         let mut entries = Vec::new();
@@ -237,7 +237,7 @@ mod registry {
     }
 
     pub(super) fn change(_folder: &Path, _change: Change) -> anyhow::Result<bool> {
-        anyhow::bail!("on this system, link `regards` into a folder on your PATH (see `regards path`)")
+        anyhow::bail!("on this system, link `zenobox` into a folder on your PATH (see `zenobox path`)")
     }
 }
 
@@ -251,11 +251,11 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    #[ignore = "changes the user's Path and puts it back: cargo test -p regards-cli --bin regards -- --ignored round_trip"]
+    #[ignore = "changes the user's Path and puts it back: cargo test -p regards-cli --bin zenobox -- --ignored round_trip"]
     fn round_trip_on_the_users_path() {
         use windows_registry::CURRENT_USER;
         let stored = || CURRENT_USER.open("Environment").unwrap().get_string("Path").ok();
-        let folder = std::env::temp_dir().join("regards-path-round-trip");
+        let folder = std::env::temp_dir().join("zenobox-path-round-trip");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join(PROGRAM), b"").unwrap();
 
@@ -271,8 +271,8 @@ mod tests {
     #[test]
     fn variables_in_entries_are_expanded() {
         assert_eq!(
-            expand(r"%LOCALAPPDATA%\Regards", var),
-            r"C:\Users\ann\AppData\Local\Regards"
+            expand(r"%LOCALAPPDATA%\Zenobox", var),
+            r"C:\Users\ann\AppData\Local\Zenobox"
         );
         assert_eq!(expand(r"%NOPE%\x;%", var), r"%NOPE%\x;%");
         assert_eq!(expand("plain", var), "plain");
@@ -281,30 +281,30 @@ mod tests {
 
     #[test]
     fn the_folder_is_added_once() {
-        let folder = Path::new(r"C:\Users\ann\AppData\Local\Regards");
+        let folder = Path::new(r"C:\Users\ann\AppData\Local\Zenobox");
         assert_eq!(
             with("", folder, var).as_deref(),
-            Some(r"C:\Users\ann\AppData\Local\Regards")
+            Some(r"C:\Users\ann\AppData\Local\Zenobox")
         );
         assert_eq!(
             with(r"C:\bin;", folder, var).as_deref(),
-            Some(r"C:\bin;C:\Users\ann\AppData\Local\Regards")
+            Some(r"C:\bin;C:\Users\ann\AppData\Local\Zenobox")
         );
         // Already there, written another way.
-        assert_eq!(with(r"C:\bin;%LOCALAPPDATA%\regards\", folder, var), None);
-        assert_eq!(with(r#""c:\users\ann\appdata\local\regards""#, folder, var), None);
+        assert_eq!(with(r"C:\bin;%LOCALAPPDATA%\zenobox\", folder, var), None);
+        assert_eq!(with(r#""c:\users\ann\appdata\local\zenobox""#, folder, var), None);
     }
 
     #[test]
     fn the_folder_is_taken_off_and_nothing_else() {
-        let folder = Path::new(r"C:\Users\ann\AppData\Local\Regards");
+        let folder = Path::new(r"C:\Users\ann\AppData\Local\Zenobox");
         assert_eq!(
-            without(r"C:\bin;%LOCALAPPDATA%\Regards;D:\tools", folder, var).as_deref(),
+            without(r"C:\bin;%LOCALAPPDATA%\Zenobox;D:\tools", folder, var).as_deref(),
             Some(r"C:\bin;D:\tools")
         );
         assert_eq!(without(r"C:\bin;D:\tools", folder, var), None);
         assert_eq!(
-            without(r"C:\Users\ann\AppData\Local\Regards", folder, var).as_deref(),
+            without(r"C:\Users\ann\AppData\Local\Zenobox", folder, var).as_deref(),
             Some("")
         );
     }

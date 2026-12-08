@@ -1,10 +1,10 @@
 //! Update checks (plan Phase 7): off until the person turns them on, as the
 //! privacy statement promises, because a check tells GitHub this computer's
-//! address. On, Regards asks once a day for the latest release; a newer
+//! address. On, Zenobox asks once a day for the latest release; a newer
 //! version is told once. The person then has it installed from Settings ›
 //! About (`update_install`): Tauri's updater downloads the installer or
 //! package this copy came from, checks its signature against the key in
-//! `tauri.conf.json`, installs it and starts Regards again. A copy that
+//! `tauri.conf.json`, installs it and starts Zenobox again. A copy that
 //! can't (a development build) opens the release page in the browser
 //! instead. The installer stops the running service itself
 //! (`windows/hooks.nsh`), and the new app replaces an older daemon on its
@@ -23,12 +23,12 @@ use tauri_plugin_updater::UpdaterExt;
 /// Where the latest release is asked for; a fork's build can point elsewhere.
 const LATEST: &str = match option_env!("REGARDS_RELEASES_API") {
     Some(url) => url,
-    None => "https://api.github.com/repos/lucienPochon/regards/releases/latest",
+    None => "https://api.github.com/repos/F4NNIU/zenobox/releases/latest",
 };
 /// Only release pages there are opened.
 const RELEASE_PAGES: &str = match option_env!("REGARDS_RELEASE_PAGES") {
     Some(prefix) => prefix,
-    None => "https://github.com/lucienPochon/regards/releases/",
+    None => "https://github.com/F4NNIU/zenobox/releases/",
 };
 const DAY_MS: i64 = 24 * 3600 * 1000;
 /// After the app starts, before the first check: the network may not be up.
@@ -141,7 +141,7 @@ async fn check_and_tell(app: &AppHandle) -> Result<Option<Update>, String> {
                     .notification()
                     .builder()
                     .title(crate::lang::tr_with(
-                        "Regards {version} is available",
+                        "Zenobox {version} is available",
                         &[("version", &update.version)],
                     ))
                     .body(crate::lang::tr(if can_install() {
@@ -211,13 +211,13 @@ pub(crate) fn update_open(updates: State<'_, Updates>) -> Result<(), String> {
 }
 
 /// Download the latest version, check its signature, install it and start
-/// Regards again: the person asked. On Windows the installer takes over and
+/// Zenobox again: the person asked. On Windows the installer takes over and
 /// the app ends; elsewhere the app starts again once its files are replaced.
 /// `update_progress` tells how far the download is.
 #[tauri::command]
 pub(crate) async fn update_install(app: AppHandle) -> Result<(), String> {
     if !can_install() {
-        return Err("this copy of Regards can't install updates by itself".to_owned());
+        return Err("this copy of Zenobox can't install updates by itself".to_owned());
     }
     let failed = |error: tauri_plugin_updater::Error| format!("could not install the update: {error}");
     let update = app
@@ -255,7 +255,7 @@ mod tests {
 
     /// Against GitHub itself: the request is one it answers.
     #[tokio::test]
-    #[ignore = "network: cargo test -p regards-desktop -- --ignored github"]
+    #[ignore = "network: cargo test -p zenobox-desktop -- --ignored github"]
     async fn github_answers_the_check() {
         let found = check().await;
         assert!(found.is_ok(), "{found:?}");

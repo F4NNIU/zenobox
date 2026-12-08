@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A list at rest draws nothing: the spinner at its end is there only while a
 // page is being fetched. Left spinning out of sight, it kept the window
-// drawing and Regards at several percent of a processor for as long as a
+// drawing and Zenobox at several percent of a processor for as long as a
 // folder had more mail than was listed.
 import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";

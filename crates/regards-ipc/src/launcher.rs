@@ -97,16 +97,16 @@ pub struct Connected {
     pub replaced: bool,
 }
 
-/// Where the `regards` program is expected: next to the calling executable.
+/// Where the `zenobox` program is expected: next to the calling executable.
 /// Tauri installs sidecars there, and Cargo builds all workspace binaries
 /// into the same directory.
 pub fn sibling_program() -> std::io::Result<PathBuf> {
     let exe = std::env::current_exe()?;
-    Ok(exe.with_file_name(format!("regards{}", std::env::consts::EXE_SUFFIX)))
+    Ok(exe.with_file_name(format!("zenobox{}", std::env::consts::EXE_SUFFIX)))
 }
 
-/// The daemon's log filter, as the `regards` program reads it.
-const LOG_ENV: &str = "REGARDS_LOG";
+/// The daemon's log filter, as the `zenobox` program reads it.
+const LOG_ENV: &str = "ZENOBOX_LOG";
 
 /// Starts and connects to the daemon for one data directory.
 pub struct Launcher {
@@ -235,7 +235,7 @@ pub async fn spawn_daemon(program: &Path, dirs: &DataDirs) -> Result<Launched, L
     spawn_daemon_with(program, dirs, None).await
 }
 
-/// [`spawn_daemon`], logging with `log` (a `REGARDS_LOG` filter) when given.
+/// [`spawn_daemon`], logging with `log` (a `ZENOBOX_LOG` filter) when given.
 pub async fn spawn_daemon_with(program: &Path, dirs: &DataDirs, log: Option<&str>) -> Result<Launched, LaunchError> {
     if !program.is_file() {
         return Err(LaunchError::ProgramMissing(program.to_path_buf()));

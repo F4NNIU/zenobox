@@ -1,4 +1,4 @@
-//! Regards desktop app: a Tauri 2 shell around the React UI.
+//! Zenobox desktop app: a Tauri 2 shell around the React UI.
 //!
 //! The WebView gets a deliberately narrow command set (ADR-0006): it never
 //! talks to the daemon directly, only through the commands defined here.
@@ -69,12 +69,12 @@ use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_deep_link::DeepLinkExt;
 use tokio::sync::Mutex;
 
-/// Overrides where the `regards` program is looked for (development and tests).
-const DAEMON_PROGRAM_ENV: &str = "REGARDS_DAEMON_BIN";
+/// Overrides where the `zenobox` program is looked for (development and tests).
+const DAEMON_PROGRAM_ENV: &str = "ZENOBOX_DAEMON_BIN";
 
 /// The app's link to the daemon.
 pub(crate) struct Bridge {
-    /// `Err` when the data directory or the `regards` program could not be located.
+    /// `Err` when the data directory or the `zenobox` program could not be located.
     launcher: Result<Launcher, String>,
     /// Token of the daemon this process started, if it is still the one running.
     token: Mutex<Option<UiToken>>,
@@ -153,7 +153,7 @@ impl Bridge {
     /// Connect with desktop access, starting or replacing the daemon as needed.
     pub(crate) async fn connect(&self) -> Result<Connected, String> {
         if self.closing.load(Ordering::SeqCst) {
-            return Err("Regards is quitting".into());
+            return Err("Zenobox is quitting".into());
         }
         let launcher = self.launcher.as_ref().map_err(Clone::clone)?;
         // Held while connecting, so concurrent calls never start two daemons.
@@ -1042,7 +1042,7 @@ async fn invitation_respond(
         .map_err(describe)
 }
 
-/// The stored message a `regards://message-id/…` link names, if any.
+/// The stored message a `zenobox://message-id/…` link names, if any.
 #[tauri::command]
 async fn message_locate(bridge: State<'_, Bridge>, message_id: String) -> Result<MessageLocateResult, String> {
     let mut client = bridge.connect().await?.client;
@@ -1971,7 +1971,7 @@ pub(crate) fn describe(error: ClientError) -> String {
 fn explain(error: LaunchError) -> String {
     match error {
         LaunchError::ProgramMissing(path) => format!(
-            "The Regards service program is missing ({}). In a development checkout, run \
+            "The Zenobox service program is missing ({}). In a development checkout, run \
              `cargo build -p regards-cli` first.",
             path.display()
         ),
@@ -1980,7 +1980,7 @@ fn explain(error: LaunchError) -> String {
 }
 
 /// "Remove everything from this computer" (Support): every credential, the
-/// mail, the settings and the logs, and the login item; then Regards quits,
+/// mail, the settings and the logs, and the login item; then Zenobox quits,
 /// and its next start is a first run. What a file still held keeps is
 /// removed by the daemon's next start (it finds the marker it left).
 #[tauri::command]
@@ -1995,7 +1995,7 @@ async fn erase_everything(app: AppHandle, bridge: State<'_, Bridge>) -> Result<(
         .await
         .map_err(describe)?;
     drop(client);
-    // From here nothing starts the daemon again, nor registers Regards to start at login.
+    // From here nothing starts the daemon again, nor registers Zenobox to start at login.
     bridge.closing.store(true, Ordering::SeqCst);
     bridge.token.lock().await.take();
     background::start_at_login(&app, false);
@@ -2031,7 +2031,7 @@ fn remove_all_but_marker(dirs: &DataDirs) -> bool {
     dirs.remove_kept(&[dirs.erase_marker()]) == 0
 }
 
-/// Quit Regards fully, as the tray's Quit does: the app's own daemon stops
+/// Quit Zenobox fully, as the tray's Quit does: the app's own daemon stops
 /// with it (`RunEvent::Exit`), and with it scheduled work, so it asks first
 /// when some waits ([`background::quit`]).
 #[tauri::command]
@@ -2039,7 +2039,7 @@ fn app_quit(app: AppHandle) {
     background::quit(&app);
 }
 
-/// Whether Regards keeps running in the background (ADR-0017 §1).
+/// Whether Zenobox keeps running in the background (ADR-0017 §1).
 #[tauri::command]
 fn background_get(background: State<'_, background::Background>) -> bool {
     background.on()
@@ -2094,10 +2094,10 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             background::show(app);
-            // regards:// links come through the deep-link plugin; mailto: ones here.
+            // zenobox:// links come through the deep-link plugin; mailto: ones here.
             links::open(app, links::mailto_args(&args), false);
         }))
-        // regards:// links; one opened while Regards runs reaches it through the above.
+        // zenobox:// links; one opened while Zenobox runs reaches it through the above.
         .plugin(tauri_plugin_deep_link::init())
         // Used from Rust only: the WebView is granted none of its commands.
         .plugin(tauri_plugin_autostart::init(
@@ -2163,9 +2163,9 @@ fn main() {
             if let WindowEvent::ScaleFactorChanged { .. } = event {
                 window.state::<badge::Badge>().poke();
             }
-            // In background mode, closing the main window leaves Regards in the
+            // In background mode, closing the main window leaves Zenobox in the
             // tray; otherwise it closes, after asking when work waits for it
-            // (Regards quits with its last window). A message's own window
+            // (Zenobox quits with its last window). A message's own window
             // just closes.
             if let WindowEvent::CloseRequested { api, .. } = event
                 && window.label() == "main"
@@ -2351,7 +2351,7 @@ fn main() {
             outbox_dismiss
         ])
         .build(tauri::generate_context!())
-        .expect("failed to start the Regards desktop app");
+        .expect("failed to start the Zenobox desktop app");
 
     app.run(|app, event| match event {
         RunEvent::Exit => {

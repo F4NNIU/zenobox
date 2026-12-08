@@ -53,7 +53,7 @@ function LearnIt({ email, onClose }: { email: string; onClose?: () => void }) {
         <span className="muted" role="status">
           {copied
             ? t("Paste it in Claude Code. Its suggestion shows at the top of this page for you to approve.")
-            : t("Claude Code reads your sent mail through Regards and suggests a voice. Nothing changes until you approve it.")}
+            : t("Claude Code reads your sent mail through Zenobox and suggests a voice. Nothing changes until you approve it.")}
         </span>
         <button type="button" className="btn small primary" onClick={copy}>
           {copied ? t("Copied") : t("Copy")}

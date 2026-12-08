@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 // `MessageDetail.attachments`, inline ones included. Paths stay on the Rust
 // side: the system's dialogs run there and only file names come back.
 
-/** Mirrors `AttachmentPreview` in `regards-ipc`. */
+/** Mirrors `AttachmentPreview` in `zenobox-ipc`. */
 export type AttachmentPreview =
   /** Show with an `<img>` only (see `imageSource`): an SVG then runs no script and loads nothing. */
   | { kind: "image"; /** From the image's own bytes. */ mime: string; /** Base64. */ data: string }

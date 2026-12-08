@@ -1,6 +1,6 @@
 //! Settings › Support: detailed logging, and diagnostics exported to a file
 //! the person chooses. Nothing is sent anywhere: the person shares the file
-//! if they wish. It holds Regards' own log (which never contains message
+//! if they wish. It holds Zenobox' own log (which never contains message
 //! content, passwords or tokens) and a few facts about this install, never
 //! an address.
 
@@ -77,7 +77,7 @@ pub(crate) async fn set_connection_log(bridge: State<'_, Bridge>, on: bool) -> R
 }
 
 /// Saved; the service started next logs in detail (the running one keeps
-/// its level until Regards restarts).
+/// its level until Zenobox restarts).
 #[tauri::command]
 pub(crate) fn set_detailed_logs(
     background: State<'_, Background>,
@@ -97,7 +97,7 @@ pub(crate) fn set_detailed_logs(
 pub(crate) async fn export_diagnostics(app: AppHandle) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     let report = report(&app).await;
-    let name = format!("regards-diagnostics-{}.txt", day(now_secs()));
+    let name = format!("zenobox-diagnostics-{}.txt", day(now_secs()));
     let dialog = app
         .dialog()
         .file()
@@ -116,7 +116,7 @@ pub(crate) async fn export_diagnostics(app: AppHandle) -> Result<Option<String>,
 /// What the file says.
 async fn report(app: &AppHandle) -> String {
     let mut out = format!(
-        "Regards diagnostics, {} UTC\nThis file stays on your computer unless you share it. It holds no mail, \
+        "Zenobox diagnostics, {} UTC\nThis file stays on your computer unless you share it. It holds no mail, \
          addresses, passwords or tokens.\n\nApp: {VERSION} ({BUILD_ID}) on {} {}\nDetailed logging: {}\n",
         timestamp(now_secs()),
         std::env::consts::OS,

@@ -21,13 +21,13 @@ import { useShortcuts } from "./shortcuts";
 import { t } from "./i18n";
 
 /** The agent guide, on the project's site. */
-const GUIDE = "https://github.com/lucienPochon/regards/blob/main/docs/agents.md";
+const GUIDE = "https://github.com/lucienPochon/zenobox/blob/main/docs/agents.md";
 const MARGIN = 8;
 
 /**
  * The sidebar's Agents menu: recipes (ready-made requests, handed to an
  * agent with a click or copied) and the agent apps on this computer, the
- * connected ones marked active. Regards itself sends nothing to any AI: the
+ * connected ones marked active. Zenobox itself sends nothing to any AI: the
  * agent gets the request ready, and the person sends it there.
  */
 export function AgentsMenu({
@@ -146,7 +146,7 @@ export function AgentsMenu({
         <div className="agents-body" role="tabpanel">
           {tab === "recipes" && !recipe && (
             <>
-              <p className="agents-lead">{t("Ready-made requests for an AI agent connected to Regards.")}</p>
+              <p className="agents-lead">{t("Ready-made requests for an AI agent connected to Zenobox.")}</p>
               {recipeGroups().map(({ group, recipes }) => (
                 <section key={group} aria-label={group}>
                   <h4 className="agents-group">{group}</h4>
@@ -208,10 +208,10 @@ export function AgentsMenu({
                 {found === undefined
                   ? t("Looking for agents on this computer…")
                   : here.length > 0
-                    ? t("Regards found these agents on this computer. A connected one reads and acts on your mail through Regards, within what each account allows.")
+                    ? t("Zenobox found these agents on this computer. A connected one reads and acts on your mail through Zenobox, within what each account allows.")
                     : found
-                      ? t("Regards didn't find an AI agent on this computer. Connect one to read and act on your mail through Regards, within what each account allows.")
-                      : t("A connected agent reads and acts on your mail through Regards, within what each account allows.")}
+                      ? t("Zenobox didn't find an AI agent on this computer. Connect one to read and act on your mail through Zenobox, within what each account allows.")
+                      : t("A connected agent reads and acts on your mail through Zenobox, within what each account allows.")}
               </p>
               <ul className="agents-list">
                 {(found === undefined ? [] : shown).map((app) => (

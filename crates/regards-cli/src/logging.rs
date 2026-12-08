@@ -1,8 +1,8 @@
-//! Daemon and CLI logging to stderr, filtered by `REGARDS_LOG`.
+//! Daemon and CLI logging to stderr, filtered by `ZENOBOX_LOG`.
 //!
 //! Logs never contain secrets or mail (ADR-0015). imap-next logs the raw
 //! protocol bytes of every command and response at TRACE level, passwords
-//! included, so its target is capped at INFO whatever `REGARDS_LOG` asks for.
+//! included, so its target is capped at INFO whatever `ZENOBOX_LOG` asks for.
 
 use tracing_subscriber::Layer;
 use tracing_subscriber::filter::{EnvFilter, FilterExt, LevelFilter, Targets};
@@ -10,7 +10,7 @@ use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::prelude::*;
 
 /// Environment variable with the log filter, for example `debug` or `regards_daemon=trace`.
-pub const LOG_ENV: &str = "REGARDS_LOG";
+pub const LOG_ENV: &str = "ZENOBOX_LOG";
 
 /// Targets that log protocol data, and the most they may log.
 const CAPPED: &[(&str, LevelFilter)] = &[("imap_next", LevelFilter::INFO)];
@@ -31,7 +31,7 @@ where
         Targets::new().with_default(LevelFilter::TRACE),
         |targets, (target, level)| targets.with_target(*target, *level),
     );
-    // Both filters must pass, so REGARDS_LOG cannot lift the cap.
+    // Both filters must pass, so ZENOBOX_LOG cannot lift the cap.
     tracing_subscriber::fmt::layer()
         .with_writer(writer)
         .with_filter(requested.and(privacy))

@@ -19,24 +19,24 @@ import { Icon } from "./icons";
 import { useShortcuts } from "./shortcuts";
 import { t } from "./i18n";
 
-/** A card of the dialog: an agent app Regards knows, or any other agent. */
+/** A card of the dialog: an agent app Zenobox knows, or any other agent. */
 export type ConnectId = AgentApp["id"] | "other";
 
 /** How often the dialog looks again at what is set up, while it is open. */
 const LOOK_EVERY_MS = 3_000;
 
-/** What an agent is asked so that it learns Regards (`regards skill`). */
+/** What an agent is asked so that it learns Zenobox (`zenobox skill`). */
 const LEARN_CLAUDE_CODE = t(
-  "Regards is the email app on this computer, and its `regards` command lets you read, search and organise my mail. Please run `regards skill` to see what it can do, then install that skill with `regards skill --install ~/.claude/skills`.",
+  "Zenobox is the email app on this computer, and its `zenobox` command lets you read, search and organise my mail. Please run `zenobox skill` to see what it can do, then install that skill with `zenobox skill --install ~/.claude/skills`.",
 );
 const LEARN_ANY = t(
-  "Regards is the email app on this computer, and its `regards` command lets you read, search and organise my mail. Please run `regards skill` to see what it can do, then install that skill where you keep your skills, with `regards skill --install <that folder>`.",
+  "Zenobox is the email app on this computer, and its `zenobox` command lets you read, search and organise my mail. Please run `zenobox skill` to see what it can do, then install that skill where you keep your skills, with `zenobox skill --install <that folder>`.",
 );
 /** A first request, to see the connection work. */
-const FIRST_ASK = t("Which mail accounts can you see in Regards?");
-const MCP_JSON = '{\n  "mcpServers": {\n    "regards": { "command": "regards", "args": ["mcp"] }\n  }\n}';
-const CLAUDE_CODE_MCP = "claude mcp add --scope user regards -- regards mcp";
-const CODEX_MCP = "codex mcp add regards -- regards mcp";
+const FIRST_ASK = t("Which mail accounts can you see in Zenobox?");
+const MCP_JSON = '{\n  "mcpServers": {\n    "zenobox": { "command": "zenobox", "args": ["mcp"] }\n  }\n}';
+const CLAUDE_CODE_MCP = "claude mcp add --scope user zenobox -- zenobox mcp";
+const CODEX_MCP = "codex mcp add zenobox -- zenobox mcp";
 
 const LABELS: Record<ConnectId, string> = {
   "claude-code": "Claude Code",
@@ -82,9 +82,9 @@ function Step({ n, title, children }: { n: number; title?: string; children?: Re
 /**
  * "Connect an agent": a card per agent, with its steps. The first tab has the
  * agents found on this computer, the second all of them. Each found one says
- * whether it is active: Regards is set up in it, or it is connected now. That
+ * whether it is active: Zenobox is set up in it, or it is connected now. That
  * is looked at again every few seconds, so it turns active as it gets set up.
- * Regards changes nothing in the agents' files: the person, or the agent, does.
+ * Zenobox changes nothing in the agents' files: the person, or the agent, does.
  */
 export function ConnectDialog({
   open,
@@ -182,7 +182,7 @@ export function ConnectDialog({
         return (
           <>
             <p className="connect-lead">
-              {t("Send Claude Code this request. It installs the Regards skill, and from then on knows how to work with your mail through Regards.")}
+              {t("Send Claude Code this request. It installs the Zenobox skill, and from then on knows how to work with your mail through Zenobox.")}
             </p>
             {copyBox(
               "claude-code",
@@ -211,7 +211,7 @@ export function ConnectDialog({
                 <code>claude_desktop_config.json</code>{t(": open it in a text editor.")}
               </p>
             </Step>
-            <Step n={2} title={t("Add Regards to it")}>
+            <Step n={2} title={t("Add Zenobox to it")}>
               <p>
                 {t("Put this in the file. If it already holds settings, add")} <code>"mcpServers"</code> {t("beside them, inside the outer braces.")}
               </p>
@@ -229,8 +229,8 @@ export function ConnectDialog({
       case "cursor":
         return (
           <ol className="connect-steps">
-            <Step n={1} title={t("Add Regards to Cursor")}>
-              <p>{t("Cursor opens and asks you to confirm adding Regards as one of its MCP servers.")}</p>
+            <Step n={1} title={t("Add Zenobox to Cursor")}>
+              <p>{t("Cursor opens and asks you to confirm adding Zenobox as one of its MCP servers.")}</p>
               <div className="connect-actions">
                 <button type="button" className="btn primary small" onClick={() => run(addToCursor())}>
                   {t("Add to Cursor")}
@@ -251,8 +251,8 @@ export function ConnectDialog({
         return (
           <>
             <ol className="connect-steps">
-              <Step n={1} title={t("Add Regards to LM Studio")}>
-                <p>{t("LM Studio opens and asks you to confirm adding Regards as one of its MCP servers.")}</p>
+              <Step n={1} title={t("Add Zenobox to LM Studio")}>
+                <p>{t("LM Studio opens and asks you to confirm adding Zenobox as one of its MCP servers.")}</p>
                 <div className="connect-actions">
                   <button type="button" className="btn primary small" onClick={() => run(addToLmStudio())}>
                     {t("Add to LM Studio")}
@@ -265,7 +265,7 @@ export function ConnectDialog({
               </Step>
               <Step n={2} title={t("Load a model that can use tools")}>
                 <p>
-                  {t("Regards is reached through tool calls. Models with the hammer badge in LM Studio handle them best; small models often get them wrong.")}
+                  {t("Zenobox is reached through tool calls. Models with the hammer badge in LM Studio handle them best; small models often get them wrong.")}
                 </p>
               </Step>
               <Step n={3} title={t("Ask it")}>
@@ -279,9 +279,9 @@ export function ConnectDialog({
       case "codex":
         return (
           <ol className="connect-steps">
-            <Step n={1} title={t("Add Regards to Codex")}>
+            <Step n={1} title={t("Add Zenobox to Codex")}>
               <p>
-                {t("Run this in a terminal. It adds Regards to Codex's MCP servers, in")} <code>~/.codex/config.toml</code>.
+                {t("Run this in a terminal. It adds Zenobox to Codex's MCP servers, in")} <code>~/.codex/config.toml</code>.
               </p>
               {copyBox("codex", CODEX_MCP)}
             </Step>
@@ -294,18 +294,18 @@ export function ConnectDialog({
       case "other":
         return (
           <ol className="connect-steps">
-            <Step n={1} title={t("Teach it Regards")}>
-              <p>{t("Any agent that runs commands can use Regards. Send it this request.")}</p>
+            <Step n={1} title={t("Teach it Zenobox")}>
+              <p>{t("Any agent that runs commands can use Zenobox. Send it this request.")}</p>
               {copyBox("other", LEARN_ANY)}
             </Step>
-            <Step n={2} title={t("Or add Regards as an MCP server")}>
+            <Step n={2} title={t("Or add Zenobox as an MCP server")}>
               <p>
-                {t("For agents that take MCP servers: the command")} <code>regards</code> {t("with the argument")} <code>mcp</code>{t(", over stdio.")}
+                {t("For agents that take MCP servers: the command")} <code>zenobox</code> {t("with the argument")} <code>mcp</code>{t(", over stdio.")}
               </p>
             </Step>
             <Step n={3} title={t("With a model on this computer")}>
               <p>
-                {t("Jan and Goose run models on this computer and take MCP servers: add the command regards with the argument mcp, in Jan under Settings › MCP Servers, in Goose with goose configure › Add Extension. Ollama serves the model; an app such as these connects it to Regards.")}
+                {t("Jan and Goose run models on this computer and take MCP servers: add the command zenobox with the argument mcp, in Jan under Settings › MCP Servers, in Goose with goose configure › Add Extension. Ollama serves the model; an app such as these connects it to Zenobox.")}
               </p>
             </Step>
           </ol>
@@ -348,7 +348,7 @@ export function ConnectDialog({
         {line && !line.on_path && (
           <div className="connect-path">
             <p>
-              {t("Agents reach your mail through the")} <code>regards</code> {t("command, which isn't on your")}{" "}
+              {t("Agents reach your mail through the")} <code>zenobox</code> {t("command, which isn't on your")}{" "}
               {line.can_add ? t("Path") : t("PATH")} yet.
             </p>
             {line.can_add ? (
@@ -356,7 +356,7 @@ export function ConnectDialog({
                 {adding ? t("Adding…") : t("Add it to the Path")}
               </button>
             ) : (
-              copyBox("link", `sudo ln -sf "${line.folder}/regards" /usr/local/bin/regards`)
+              copyBox("link", `sudo ln -sf "${line.folder}/zenobox" /usr/local/bin/zenobox`)
             )}
           </div>
         )}
@@ -364,7 +364,7 @@ export function ConnectDialog({
           <div className="connect-path done" role="status">
             <Icon name="check" size={15} />
             <p>
-              <code>regards</code> {t("is on your Path. Terminals opened from now on find it: restart Claude Code, Cursor or Codex if they are open.")}
+              <code>zenobox</code> {t("is on your Path. Terminals opened from now on find it: restart Claude Code, Cursor or Codex if they are open.")}
             </p>
           </div>
         )}
@@ -388,7 +388,7 @@ export function ConnectDialog({
         <div className="connect-cards" role="tabpanel">
           {tab === null && <p className="muted">{t("Looking for agents on this computer…")}</p>}
           {tab === "here" && here.length === 0 && (
-            <p className="muted">{t("No AI agent was found on this computer. All agents lists every one Regards knows.")}</p>
+            <p className="muted">{t("No AI agent was found on this computer. All agents lists every one Zenobox knows.")}</p>
           )}
           {tab !== null &&
             cards.map((id) => {
@@ -417,8 +417,8 @@ export function ConnectDialog({
                       <h3>{id === "other" ? t("Connect another agent") : t("Connect {agent}", { agent: LABELS[id] })}</h3>
                       {steps(id)}
                       <p className="connect-note">
-                        {t("Agents see an account only once you allow it, in Settings › Agents. Regards needn't be open: the")}{" "}
-                        <code>regards</code> {t("command starts it in the background.")}
+                        {t("Agents see an account only once you allow it, in Settings › Agents. Zenobox needn't be open: the")}{" "}
+                        <code>zenobox</code> {t("command starts it in the background.")}
                       </p>
                     </div>
                   )}

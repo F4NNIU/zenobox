@@ -315,7 +315,7 @@ const SPECS: Spec[] = [
     from: tomas,
     subject: "Re: Quote for the bathroom tiles",
     pinned: true,
-    text: "Hello Sam,\n\nAs promised, the quote for the tiles and the labour is attached. The matte grey you liked is in stock until the end of the month.\n\nBest regards,\nTomás Herrera",
+    text: "Hello Sam,\n\nAs promised, the quote for the tiles and the labour is attached. The matte grey you liked is in stock until the end of the month.\n\nBest zenobox,\nTomás Herrera",
     seen: false,
     flagged: true,
     files: [pdf("Quote-2026-114.pdf", 96_200)],

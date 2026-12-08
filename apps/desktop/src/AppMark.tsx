@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { t } from "./i18n";
 
 /**
- * The Regards mark, "Traced": an envelope drawn by one point, the agent,
+ * The Zenobox mark, "Traced": an envelope drawn by one point, the agent,
  * which stops short of closing it (the last stroke is yours). The same
  * drawing as the app icon (src-tauri/icons/source); below 48 px, its small
  * cut, with a heavier line and a bigger point.
@@ -11,7 +11,7 @@ import { t } from "./i18n";
  *   the outline.
  * - `pulse`: the point then pulses, like something still at work.
  * - `label`: name it (it stands alone); without, it is decoration beside
- *   the word "Regards".
+ *   the word "Zenobox".
  *
  * With reduced motion it appears finished, and still.
  */
@@ -120,10 +120,10 @@ export function Launch() {
     <div className="launch">
       <AppMark size={96} draw pulse />
       <span className="launch-name" aria-hidden="true">
-        {t("Regards")}
+        {t("Zenobox")}
       </span>
       <span className="launch-status" role="status">
-        {t("Starting Regards…")}
+        {t("Starting Zenobox…")}
       </span>
     </div>
   );

@@ -810,7 +810,7 @@ let prefetch = false;
 let reading = { clean_links: true };
 // Two agents connected in the sample: Claude Code's MCP server and a CLI.
 let agentsGate = { enabled: true, connected: 2, apps: ["claude-code"] };
-/** Whether `regards` is on the PATH (`command_line`). */
+/** Whether `zenobox` is on the PATH (`command_line`). */
 let commandOnPath = false;
 let assistant: { kind: string | null; base_url: string | null; model: string | null; has_key: boolean } =
   // `?assistant=on`: a provider already chosen.
@@ -891,7 +891,7 @@ function handle(cmd: string, args: Args): unknown {
         window.setTimeout(() => {
           const fail = (message: string, check: Record<string, unknown> | null) => reject({ message, check });
           if (accounts.some((a) => a.account.email.toLowerCase() === email.toLowerCase()))
-            return fail(`${email} is already in Regards.`, null);
+            return fail(`${email} is already in Zenobox.`, null);
           if (imapHost.startsWith("nowhere"))
             return fail(`Could not connect to ${imapHost}:${input.imapPort}: no answer.`, { reason: "connect", server: "imap" });
           if (input.password === "wrong")
@@ -956,7 +956,7 @@ function handle(cmd: string, args: Args): unknown {
           smtp: null,
           oauth_only: false,
           provider_name: "Proton Mail",
-          no_imap: "Proton Mail lets mail apps in only through its Proton Mail Bridge app, which Regards does not support yet.",
+          no_imap: "Proton Mail lets mail apps in only through its Proton Mail Bridge app, which Zenobox does not support yet.",
         };
       }
       if (domain === "outlook.com" || domain === "hotmail.com") {
@@ -980,7 +980,7 @@ function handle(cmd: string, args: Args): unknown {
           imap: { host: "mail.infomaniak.com", port: 993, security: "tls" },
           smtp: { host: "mail.infomaniak.com", port: 465, security: "tls" },
           oauth_only: false,
-          password_help: "With two-step sign-in on, make a password for Regards in the Infomaniak Manager.",
+          password_help: "With two-step sign-in on, make a password for Zenobox in the Infomaniak Manager.",
           provider_name: "Infomaniak",
         };
       }
@@ -1183,11 +1183,11 @@ function handle(cmd: string, args: Args): unknown {
       prefetch = args.on as boolean;
       return null;
     case "mail_app_status":
-      // `?platform=macos`: Mail's settings choose the mail app; Regards cannot.
+      // `?platform=macos`: Mail's settings choose the mail app; Zenobox cannot.
       return { registered: mailApp, can_register: params.get("platform") !== "macos" };
     case "make_mail_app":
       if (params.get("platform") === "macos")
-        throw "On macOS, choose Regards as the default mail app in Mail, under Settings › General.";
+        throw "On macOS, choose Zenobox as the default mail app in Mail, under Settings › General.";
       mailApp = true;
       return null;
     case "badge_settings":
@@ -1204,7 +1204,7 @@ function handle(cmd: string, args: Args): unknown {
       detailedLogs = args.on as boolean;
       return null;
     case "export_diagnostics":
-      return "C:\\Users\\you\\Documents\\regards-diagnostics.txt";
+      return "C:\\Users\\you\\Documents\\zenobox-diagnostics.txt";
     case "notification_settings":
       return notificationChoices;
     case "set_notification_settings":
@@ -1221,7 +1221,7 @@ function handle(cmd: string, args: Args): unknown {
       updateFound =
         params.get("updates") === "none"
           ? null
-          : { version: "0.2.0", url: "https://github.com/lucienPochon/regards/releases/tag/v0.2.0", published_at: null };
+          : { version: "0.2.0", url: "https://github.com/lucienPochon/zenobox/releases/tag/v0.2.0", published_at: null };
       return updateFound;
     case "update_open":
       return null;
@@ -1287,7 +1287,7 @@ function handle(cmd: string, args: Args): unknown {
     case "command_line": {
       const changed = args.change === "add" ? !commandOnPath : args.change === "remove" ? commandOnPath : false;
       if (args.change) commandOnPath = args.change === "add";
-      return { on_path: commandOnPath, folder: "C:\\Users\\you\\AppData\\Local\\Regards", can_add: true, changed };
+      return { on_path: commandOnPath, folder: "C:\\Users\\you\\AppData\\Local\\Zenobox", can_add: true, changed };
     }
     case "agents_set_enabled":
       agentsGate = { enabled: args.enabled as boolean, connected: args.enabled ? agentsGate.connected : 0, apps: args.enabled ? agentsGate.apps : [] };
@@ -1306,7 +1306,7 @@ function handle(cmd: string, args: Args): unknown {
       return { entries: page, next: after.length > limit ? page[page.length - 1].id : null };
     }
     case "link_take": {
-      // `?link=message:3`, `draft:…`, `hold:2` or `mailto:…`: what Regards was started with.
+      // `?link=message:3`, `draft:…`, `hold:2` or `mailto:…`: what Zenobox was started with.
       const link = params.get("link");
       return link ? parseLink(link) : null;
     }
@@ -1497,7 +1497,7 @@ function handle(cmd: string, args: Args): unknown {
     case "attachment_open": {
       const file = byId(args.messageId as number).attachments[args.index as number];
       if (file?.risk === "save_only") {
-        throw new Error("this file could run a program, so Regards does not open it: save it, and open it only if you trust it");
+        throw new Error("this file could run a program, so Zenobox does not open it: save it, and open it only if you trust it");
       }
       return null;
     }
@@ -1509,7 +1509,7 @@ function handle(cmd: string, args: Args): unknown {
         `To: ${message.to.map(show).join(", ")}`,
         `Subject: ${message.subject}`,
         `Date: ${new Date(message.received_at).toUTCString()}`,
-        `Message-ID: <preview-${message.id}@regards.invalid>`,
+        `Message-ID: <preview-${message.id}@zenobox.invalid>`,
         "MIME-Version: 1.0",
         "Content-Type: text/plain; charset=utf-8",
         "",
@@ -1529,7 +1529,7 @@ function handle(cmd: string, args: Args): unknown {
         remote_images: message.remote_images,
         images_from_sender: imagesFrom(accountOfMailbox(message.mailboxId)?.account.id ?? "", message.from?.address),
         attachments: message.attachments,
-        link: `regards://message/${message.id}`,
+        link: `zenobox://message/${message.id}`,
       };
     }
     case "invitation_get": {
@@ -2163,7 +2163,7 @@ mockIPC(
   }, holdMs);
 };
 
-// A link opened while Regards runs, as the desktop sends it: regardsOpenLink("message:5") in the console.
+// A link opened while Zenobox runs, as the desktop sends it: regardsOpenLink("message:5") in the console.
 // A mailto: one too: regardsOpenLink("mailto:ada@example.org?subject=Hello").
 (window as unknown as { regardsOpenLink: (link: string) => void }).regardsOpenLink = (link) => {
   void emit("link_open", parseLink(link));

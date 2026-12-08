@@ -6,7 +6,7 @@
 //! the diagnostics file the person exports.
 //!
 //! Lines are few, so the file is opened for each one and never held: erasing
-//! Regards' data can remove it while the app runs.
+//! Zenobox' data can remove it while the app runs.
 
 use regards_core::build_info::{BUILD_ID, VERSION};
 use regards_core::paths::DataDirs;

@@ -136,7 +136,7 @@ describe("the keys in use", () => {
   it("leave the set alone when it is the one already in use", () => {
     setPrefs({ myKeys: { reply: ["w"] } });
     page();
-    pickSet("Regards");
+    pickSet("Zenobox");
     expect(confirm).not.toHaveBeenCalled();
     expect(getPrefs().myKeys).toEqual({ reply: ["w"] });
   });

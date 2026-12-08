@@ -4,7 +4,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Regards",
+        "title": "Zenobox",
         "width": 1280,
         "height": 800,
         "minWidth": 760,
@@ -18,7 +18,7 @@
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": ["regards", "mailto"]
+        "schemes": ["zenobox", "mailto"]
       }
     }
   }

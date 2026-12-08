@@ -107,7 +107,7 @@ fn mangled_messages_never_crash_a_parser() {
             let _ = headers::parse(&message);
             let _ = body::parse(&message);
             let _ = html::render(&message, false, None);
-            let _ = html::render(&message, true, Some("regards-mail://localhost/open?t=k&url="));
+            let _ = html::render(&message, true, Some("zenobox-mail://localhost/open?t=k&url="));
         }));
         if outcome.is_err() {
             panic!(

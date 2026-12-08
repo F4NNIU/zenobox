@@ -21,7 +21,7 @@ export interface AssistantJob {
   kind: AssistantTask["kind"];
 }
 
-const CHANGED = "regards-assistant-changed";
+const CHANGED = "zenobox-assistant-changed";
 
 /** Settings changed the assistant: whoever shows its buttons looks again. */
 export const assistantChanged = () => window.dispatchEvent(new Event(CHANGED));

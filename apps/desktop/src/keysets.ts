@@ -10,7 +10,7 @@ export const baseOf = (set: KeySet): BaseSet => (set === "classic" ? "classic" :
  * What another mail app's keys change in the standard set, by action or
  * command; everything else keeps its standard keys. An empty list is no key.
  *
- * Regards reads one key at a time, so two-key moves (Gmail's G then I) are not
+ * Zenobox reads one key at a time, so two-key moves (Gmail's G then I) are not
  * here, and G stays free so that they do nothing rather than set mail aside.
  * Enter always opens the highlighted message, and combinations of Ctrl with
  * Command, or with Alt, cannot be keys: Apple Mail's Archive, Move and sidebar

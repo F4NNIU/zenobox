@@ -38,7 +38,7 @@ function LicenceGroups({ title, list, filter }: { title: string; list: LicenceLi
       {list === undefined ? (
         <p className="muted">{t("Reading the list…")}</p>
       ) : list === null ? (
-        <p className="muted">{t("Not in this build: the list is made when Regards is built for release.")}</p>
+        <p className="muted">{t("Not in this build: the list is made when Zenobox is built for release.")}</p>
       ) : (
         <>
           <p className="muted small">
@@ -85,7 +85,7 @@ function LicenceGroups({ title, list, filter }: { title: string; list: LicenceLi
   );
 }
 
-/** Support › Open-source licences: Regards' own, then those of what it is built on. */
+/** Support › Open-source licences: Zenobox' own, then those of what it is built on. */
 export function LicencesPage({ onBack }: { onBack: () => void }) {
   const [rust, setRust] = useState<LicenceList | null | undefined>(undefined);
   const [web, setWeb] = useState<LicenceList | null | undefined>(undefined);
@@ -98,7 +98,7 @@ export function LicencesPage({ onBack }: { onBack: () => void }) {
     <>
       <SubPageHead title={t("Open-source licences")} onBack={onBack} />
       <p className="muted settings-note">
-        {t("Regards is open source, under the Apache License 2.0 or the MIT License, as you choose. It is built on the work of the projects below; their licences follow.")}
+        {t("Zenobox is open source, under the Apache License 2.0 or the MIT License, as you choose. It is built on the work of the projects below; their licences follow.")}
       </p>
       <input
         className="input licence-filter"

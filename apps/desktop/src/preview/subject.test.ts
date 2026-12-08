@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { forwardSubject, replySubject } from "./subject";
 
-// The same table as `subjects_do_not_pile_up_prefixes` in `regards-core`, so
+// The same table as `subjects_do_not_pile_up_prefixes` in `zenobox-core`, so
 // the preview and the daemon cannot drift apart.
 const cases: [subject: string, replied: string, forwarded: string][] = [
   ["Plans", "Re: Plans", "Fwd: Plans"],

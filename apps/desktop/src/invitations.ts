@@ -29,7 +29,7 @@ export interface Invitation {
   me: string | null;
   /** How the invitation says the person stands ("needs-action", "accepted"…). */
   status: string | null;
-  /** What the person answered in Regards to this version of it. */
+  /** What the person answered in Zenobox to this version of it. */
   answered: InvitationAnswer | null;
 }
 

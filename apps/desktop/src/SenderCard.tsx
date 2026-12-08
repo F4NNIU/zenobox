@@ -13,7 +13,7 @@ import { useDialogFocus } from "./dialogFocus";
 import { t, tn } from "./i18n";
 import { Select } from "./SettingsControls";
 
-/** Where a sender's mail goes: sorted by Regards, or always one section. */
+/** Where a sender's mail goes: sorted by Zenobox, or always one section. */
 const sections = (): { id: string; label: string }[] => [
   { id: "auto", label: t("Sorted automatically") },
   { id: "people", label: t("Always People") },

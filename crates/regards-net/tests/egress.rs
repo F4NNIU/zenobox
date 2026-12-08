@@ -30,7 +30,7 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     ("localhost", "this computer"),
     ("127.0.0.1", "this computer"),
-    ("regards-mail.localhost", "the reading frame, inside the app"),
+    ("zenobox-mail.localhost", "the reading frame, inside the app"),
 ];
 
 /// Reserved for examples and tests (RFC 2606, RFC 6761).

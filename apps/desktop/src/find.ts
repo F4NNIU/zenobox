@@ -31,8 +31,8 @@ export function findRanges(root: Node, query: string): Range[] {
 /** Mark every match, and `at` more strongly; nothing for no matches. */
 export function markFound(ranges: Range[], at: number): void {
   if (typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined") {
-    CSS.highlights.set("regards-find", new Highlight(...ranges));
-    CSS.highlights.set("regards-find-now", ranges[at] ? new Highlight(ranges[at]) : new Highlight());
+    CSS.highlights.set("zenobox-find", new Highlight(...ranges));
+    CSS.highlights.set("zenobox-find-now", ranges[at] ? new Highlight(ranges[at]) : new Highlight());
     return;
   }
   const selection = window.getSelection();
@@ -42,8 +42,8 @@ export function markFound(ranges: Range[], at: number): void {
 
 export function clearFound(): void {
   if (typeof CSS !== "undefined" && "highlights" in CSS) {
-    CSS.highlights.delete("regards-find");
-    CSS.highlights.delete("regards-find-now");
+    CSS.highlights.delete("zenobox-find");
+    CSS.highlights.delete("zenobox-find-now");
   }
 }
 

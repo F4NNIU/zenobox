@@ -7,24 +7,24 @@ const { attachImage, attachPictures, coloursAsMarks, coloursAsStyles, stylesForE
 
 describe("images in the text", () => {
   it("are kept by Content-ID, without their bytes, and shown from them again", () => {
-    const edited = `<p>Look <img src="data:image/png;base64,AAAA" alt="Lake" data-cid="lake@regards"> there</p>`;
+    const edited = `<p>Look <img src="data:image/png;base64,AAAA" alt="Lake" data-cid="lake@zenobox"> there</p>`;
     const stored = toStoredHtml(edited);
-    expect(stored).toBe(`<p>Look <img src="cid:lake@regards" alt="Lake"> there</p>`);
-    expect(toEditorHtml(stored, [{ content_id: "lake@regards", mime: "image/png", data: "AAAA" }])).toBe(
-      `<p>Look <img src="data:image/png;base64,AAAA" alt="Lake" data-cid="lake@regards"> there</p>`,
+    expect(stored).toBe(`<p>Look <img src="cid:lake@zenobox" alt="Lake"> there</p>`);
+    expect(toEditorHtml(stored, [{ content_id: "lake@zenobox", mime: "image/png", data: "AAAA" }])).toBe(
+      `<p>Look <img src="data:image/png;base64,AAAA" alt="Lake" data-cid="lake@zenobox"> there</p>`,
     );
   });
 
   it("leave other images alone, for the daemon to drop", () => {
     const web = `<p><img src="https://tracker.example/p.gif"></p>`;
     expect(toStoredHtml(web)).toBe(web);
-    expect(toEditorHtml(`<p><img src="cid:gone@regards" alt=""></p>`, [])).toBe(
-      `<p><img src="" alt="" data-cid="gone@regards"></p>`,
+    expect(toEditorHtml(`<p><img src="cid:gone@zenobox" alt=""></p>`, [])).toBe(
+      `<p><img src="" alt="" data-cid="gone@zenobox"></p>`,
     );
   });
 
   it("are sent to the daemon as base64", async () => {
-    invoke.mockResolvedValueOnce({ content_id: "x@regards", draft: { id: 4 } });
+    invoke.mockResolvedValueOnce({ content_id: "x@zenobox", draft: { id: 4 } });
     await attachImage(4, { name: "paste.png", mime: "image/png", data: "AAAA" });
     expect(invoke).toHaveBeenLastCalledWith("draft_attach_image", {
       draftId: 4,
@@ -39,15 +39,15 @@ describe("colours and picture sizes in the text", () => {
   it("are kept as styles and sizes, and marked again for the editor", () => {
     const edited =
       `<p><span data-colour="#c62828" data-highlight="#fff59d">urgent</span> ` +
-      `<img src="data:image/png;base64,AAAA" alt="" data-cid="lake@regards" width="320.4" height="180"></p>`;
+      `<img src="data:image/png;base64,AAAA" alt="" data-cid="lake@zenobox" width="320.4" height="180"></p>`;
     const stored = toStoredHtml(edited);
     expect(stored).toBe(
       `<p><span style="color: #c62828; background-color: #fff59d">urgent</span> ` +
-        `<img src="cid:lake@regards" alt="" width="320" height="180"></p>`,
+        `<img src="cid:lake@zenobox" alt="" width="320" height="180"></p>`,
     );
-    expect(toEditorHtml(stored, [{ content_id: "lake@regards", mime: "image/png", data: "AAAA" }])).toBe(
+    expect(toEditorHtml(stored, [{ content_id: "lake@zenobox", mime: "image/png", data: "AAAA" }])).toBe(
       `<p><span data-colour="#c62828" data-highlight="#fff59d">urgent</span> ` +
-        `<img src="data:image/png;base64,AAAA" alt="" data-cid="lake@regards" width="320" height="180"></p>`,
+        `<img src="data:image/png;base64,AAAA" alt="" data-cid="lake@zenobox" width="320" height="180"></p>`,
     );
   });
 
@@ -74,10 +74,10 @@ describe("colours and picture sizes in the text", () => {
 describe("a signature's pictures", () => {
   it("become the draft's own images, attached once each", async () => {
     invoke.mockReset();
-    invoke.mockResolvedValueOnce({ content_id: "s1@regards", draft: { id: 4 } });
-    const signature = `<p>Ada</p><p><img src="data:image/png;base64,AAAA" alt="Logo" width="120"><img src="data:image/png;base64,BB" alt="" data-cid="kept@regards"></p>`;
+    invoke.mockResolvedValueOnce({ content_id: "s1@zenobox", draft: { id: 4 } });
+    const signature = `<p>Ada</p><p><img src="data:image/png;base64,AAAA" alt="Logo" width="120"><img src="data:image/png;base64,BB" alt="" data-cid="kept@zenobox"></p>`;
     expect(await attachPictures(4, signature)).toBe(
-      `<p>Ada</p><p><img src="data:image/png;base64,AAAA" alt="Logo" data-cid="s1@regards" width="120"><img src="data:image/png;base64,BB" alt="" data-cid="kept@regards"></p>`,
+      `<p>Ada</p><p><img src="data:image/png;base64,AAAA" alt="Logo" data-cid="s1@zenobox" width="120"><img src="data:image/png;base64,BB" alt="" data-cid="kept@zenobox"></p>`,
     );
     expect(invoke).toHaveBeenCalledTimes(1);
     expect(invoke).toHaveBeenLastCalledWith("draft_attach_image", { draftId: 4, name: "signature-1.png", mime: "image/png", data: "AAAA" });

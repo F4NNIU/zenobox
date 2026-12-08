@@ -21,7 +21,7 @@ export interface Layout {
 export type InboxView = "smart" | "date" | "cards";
 const isView = (value: unknown): value is InboxView => value === "smart" || value === "cards" || value === "date";
 
-export const LAYOUT_KEY = "regards.layout";
+export const LAYOUT_KEY = "zenobox.layout";
 /**
  * Bumped when what was saved must start over. 2: messages open beside the list
  * again, whatever was saved before; "in place" is chosen anew in Settings.

@@ -1,6 +1,6 @@
-//! The agent apps on this computer, and whether Regards is set up in each
+//! The agent apps on this computer, and whether Zenobox is set up in each
 //! (the sidebar's Agents menu). This only looks: whether an app's settings
-//! folder is there, and whether `regards` is among its skills or MCP
+//! folder is there, and whether `zenobox` is among its skills or MCP
 //! servers. Nothing of theirs is changed or kept.
 
 use std::fs;
@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::Manager;
 
-/// An agent app Regards knows.
+/// An agent app Zenobox knows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 enum Id {
@@ -25,8 +25,8 @@ enum Id {
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct Found {
     id: Id,
-    /// Regards is set up in it: its skill is installed (`regards skill
-    /// --install`), or `regards` is one of its MCP servers.
+    /// Zenobox is set up in it: its skill is installed (`zenobox skill
+    /// --install`), or `zenobox` is one of its MCP servers.
     set_up: bool,
 }
 
@@ -37,12 +37,12 @@ struct Places {
     claude_app: Vec<PathBuf>,
 }
 
-/// The skill `regards skill --install <dir>` writes.
+/// The skill `zenobox skill --install <dir>` writes.
 fn has_skill(dir: &Path) -> bool {
-    dir.join("regards").join("SKILL.md").is_file()
+    dir.join("zenobox").join("SKILL.md").is_file()
 }
 
-/// A JSON settings file whose `mcpServers` has `regards` (Claude Code, the
+/// A JSON settings file whose `mcpServers` has `zenobox` (Claude Code, the
 /// Claude app, Cursor).
 fn has_mcp_json(file: &Path) -> bool {
     let Ok(text) = fs::read_to_string(file) else {
@@ -51,17 +51,17 @@ fn has_mcp_json(file: &Path) -> bool {
     let Ok(json) = serde_json::from_str::<Value>(&text) else {
         return false;
     };
-    json.pointer("/mcpServers/regards").is_some()
+    json.pointer("/mcpServers/zenobox").is_some()
 }
 
-/// Codex's `config.toml` with an `[mcp_servers.regards]` table.
+/// Codex's `config.toml` with an `[mcp_servers.zenobox]` table.
 fn has_mcp_toml(file: &Path) -> bool {
     let Ok(text) = fs::read_to_string(file) else {
         return false;
     };
     text.lines()
         .map(str::trim)
-        .any(|line| line == "[mcp_servers.regards]" || line == "[mcp_servers.\"regards\"]")
+        .any(|line| line == "[mcp_servers.zenobox]" || line == "[mcp_servers.\"zenobox\"]")
 }
 
 fn look(places: &Places) -> Vec<Found> {
@@ -153,7 +153,7 @@ fn claude_app_dirs(app: &tauri::AppHandle) -> Vec<PathBuf> {
     dirs
 }
 
-/// The agent apps on this computer, and whether Regards is set up in each.
+/// The agent apps on this computer, and whether Zenobox is set up in each.
 #[tauri::command]
 pub(crate) fn agent_apps_found(app: tauri::AppHandle) -> Result<Vec<Found>, String> {
     let home = app
@@ -172,7 +172,7 @@ mod tests {
 
     /// An empty folder of its own under the system's temporary folder.
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("regards-agent-apps-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("zenobox-agent-apps-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
@@ -195,8 +195,8 @@ mod tests {
         let home = scratch("found");
         // Claude Code, with the skill.
         write(
-            home.join(".claude/skills/regards/SKILL.md"),
-            "---\nname: regards\n---\n",
+            home.join(".claude/skills/zenobox/SKILL.md"),
+            "---\nname: zenobox\n---\n",
         );
         // The Claude app, with other MCP servers only.
         let claude_app = home.join("AppData/Claude");
@@ -207,14 +207,14 @@ mod tests {
         // Codex, with the MCP server.
         write(
             home.join(".codex/config.toml"),
-            "model = \"x\"\n\n[mcp_servers.regards]\ncommand = \"regards\"\n",
+            "model = \"x\"\n\n[mcp_servers.zenobox]\ncommand = \"zenobox\"\n",
         );
         // Cursor, with a broken mcp.json.
         write(home.join(".cursor/mcp.json"), "{ not json");
         // LM Studio, with the MCP server, in the folder it used before.
         write(
             home.join(".cache/lm-studio/mcp.json"),
-            r#"{"mcpServers":{"regards":{"command":"regards","args":["mcp"]}}}"#,
+            r#"{"mcpServers":{"zenobox":{"command":"zenobox","args":["mcp"]}}}"#,
         );
 
         let found = look(&Places {
@@ -265,7 +265,7 @@ mod tests {
                 set_up: false
             }]
         );
-        write(moved.join("mcp.json"), r#"{"mcpServers":{"regards":{}}}"#);
+        write(moved.join("mcp.json"), r#"{"mcpServers":{"zenobox":{}}}"#);
         assert_eq!(
             look(&places()),
             vec![Found {
@@ -280,7 +280,7 @@ mod tests {
         let home = scratch("mcp");
         write(
             home.join(".claude.json"),
-            r#"{"projects":{"/x":{"mcpServers":{"regards":{}}}},"mcpServers":{"regards":{"command":"regards","args":["mcp"]}}}"#,
+            r#"{"projects":{"/x":{"mcpServers":{"zenobox":{}}}},"mcpServers":{"zenobox":{"command":"zenobox","args":["mcp"]}}}"#,
         );
         let found = look(&Places {
             home,
@@ -301,7 +301,7 @@ mod tests {
         let home = scratch("project");
         write(
             home.join(".claude.json"),
-            r#"{"projects":{"/x":{"mcpServers":{"regards":{}}}}}"#,
+            r#"{"projects":{"/x":{"mcpServers":{"zenobox":{}}}}}"#,
         );
         let found = look(&Places {
             home,

@@ -9,13 +9,13 @@ export interface ServerSettings {
   security: ConnectionSecurity;
 }
 
-/** Providers Regards can sign in with by OAuth (ADR-0018). */
+/** Providers Zenobox can sign in with by OAuth (ADR-0018). */
 export type Provider = "microsoft" | "google";
 
 /** How an account signs in. */
 export type SignIn = "password" | Provider;
 
-/** Mirrors `AccountSummary` in `regards-ipc` (wire names are snake_case). */
+/** Mirrors `AccountSummary` in `zenobox-ipc` (wire names are snake_case). */
 export interface AccountSummary {
   id: string;
   display_name: string;
@@ -61,7 +61,7 @@ export interface AccountInput {
   skipSendCheck?: boolean;
 }
 
-/** Why a server turned an account down; mirrors `AccountCheckFailure` in `regards-ipc`. */
+/** Why a server turned an account down; mirrors `AccountCheckFailure` in `zenobox-ipc`. */
 export type AccountCheckFailure =
   | "connect"
   | "tls"
@@ -71,7 +71,7 @@ export type AccountCheckFailure =
   | "login_disabled"
   | "protocol";
 
-/** Mirrors `AccountCheckDetails` in `regards-ipc`: what failed, so the form can say what to change. */
+/** Mirrors `AccountCheckDetails` in `zenobox-ipc`: what failed, so the form can say what to change. */
 export interface AccountCheckDetails {
   reason: AccountCheckFailure;
   /** "imap": receiving; "smtp": sending (the receiving check passed). */
@@ -123,7 +123,7 @@ export function addAccount(input: AccountInput): Promise<AccountSummary> {
 }
 
 /**
- * Rename an account (as listed in Regards). The name it sends with follows,
+ * Rename an account (as listed in Zenobox). The name it sends with follows,
  * unless it was set to something else (identities).
  */
 export function updateAccount(id: string, displayName: string): Promise<AccountSummary> {
@@ -212,7 +212,7 @@ export interface Discovered {
   provider_name?: string;
   imap: ServerSettings | null;
   smtp: ServerSettings | null;
-  /** The provider's OAuth sign-in, if Regards knows one: offer it when `oauthProviders()` has it. */
+  /** The provider's OAuth sign-in, if Zenobox knows one: offer it when `oauthProviders()` has it. */
   oauth?: Provider;
   /** Only OAuth works (Outlook.com, Hotmail): no password form. */
   oauth_only: boolean;
@@ -475,7 +475,7 @@ export function listMessages(
 /**
  * How an attachment may be opened: "warn" (web pages, SVG, macro-enabled
  * Office files, archives, no extension) after a confirmation; "save_only"
- * (programs, scripts, shortcuts, disguised names) not from Regards at all.
+ * (programs, scripts, shortcuts, disguised names) not from Zenobox at all.
  */
 export type AttachmentRisk = "open" | "warn" | "save_only";
 
@@ -508,7 +508,7 @@ export interface MessageDetail {
    */
   images_from_sender?: boolean;
   attachments: Attachment[];
-  /** A link that opens it in Regards: by its Message-ID, so it still works once the message has moved. */
+  /** A link that opens it in Zenobox: by its Message-ID, so it still works once the message has moved. */
   link?: string;
 }
 
@@ -517,7 +517,7 @@ export function getMessage(id: number): Promise<MessageDetail> {
   return invoke<MessageDetail>("message_get", { id });
 }
 
-/** The stored message a `regards://message-id/…` link names, or null if none is. */
+/** The stored message a `zenobox://message-id/…` link names, or null if none is. */
 export function locateMessage(messageId: string): Promise<number | null> {
   return invoke<{ id: number | null }>("message_locate", { messageId }).then((result) => result.id);
 }
@@ -560,13 +560,13 @@ export function getThread(id: number): Promise<{ messages: ThreadEntry[]; drafts
 
 /**
  * Where the sandboxed reading frame loads a message's sanitised HTML from
- * (the `regards-mail` scheme, served by the desktop bridge with a strict CSP).
+ * (the `zenobox-mail` scheme, served by the desktop bridge with a strict CSP).
  * With `dark`, the page is darkened for the dark theme: the message inverted
  * with its hues kept and its pictures as sent, on the dark card's colour
  * (`--bg-elev`). Load it again when the theme changes.
  */
 export function messageHtmlUrl(id: number, allowRemote: boolean, dark = false): string {
-  return convertFileSrc(`message/${id}?remote=${allowRemote ? 1 : 0}${dark ? "&dark=1" : ""}`, "regards-mail");
+  return convertFileSrc(`message/${id}?remote=${allowRemote ? 1 : 0}${dark ? "&dark=1" : ""}`, "zenobox-mail");
 }
 
 /** Mark messages read or unread, flagged or not. Applied at once; the server is told in the background. */

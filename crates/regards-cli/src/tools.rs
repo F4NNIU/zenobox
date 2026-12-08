@@ -1,10 +1,10 @@
-//! What agents can do with Regards (ADR-0012 §1): one list of tools, from
+//! What agents can do with Zenobox (ADR-0012 §1): one list of tools, from
 //! which both the CLI's commands and the MCP server's tools come, so the two
 //! match one to one. Each tool is one daemon request; the daemon checks the
 //! account's agent access for every one.
 //!
 //! What a tool returns is the daemon's answer, with dates as ISO 8601 (UTC)
-//! and `link`s to open things in the app (`regards://message/<id>`). Paging
+//! and `link`s to open things in the app (`zenobox://message/<id>`). Paging
 //! cursors (`next`) stay as they are, to be passed back as `before`. A
 //! request held for the person comes back as `{ "held": … }`, not an error.
 
@@ -546,7 +546,7 @@ pub(crate) const TOOLS: &[Tool] = &[
     Tool {
         name: "send",
         description: "Ask to send a draft, now or at a time. It waits for the person to approve it in \
-                      Regards: the answer is `held`, with a hold id to follow with `hold`. Changing the \
+                      Zenobox: the answer is `held`, with a hold id to follow with `hold`. Changing the \
                       draft after that means it is not sent on that approval. If the person lets this \
                       account's sends go after an undo window, it is queued instead (`outbox_id`, \
                       `undo_until`): they are told, and can call it back until then; you cannot.",
@@ -577,7 +577,7 @@ pub(crate) const TOOLS: &[Tool] = &[
     Tool {
         name: "pending",
         description: "Whether the mail server has what was changed here. A change (archive, move, label, \
-                      mark, delete) is made in Regards at once and sent to the server right after. \
+                      mark, delete) is made in Zenobox at once and sent to the server right after. \
                       `waiting`: changes not sent yet, with the error when a try failed (they are tried \
                       again). `refused`: changes the server would not make; the messages are back as \
                       they were. Both empty: the server has everything.",
@@ -822,7 +822,7 @@ pub(crate) async fn run(client: &mut Client, tool: &Tool, args: &Map<String, Val
         Err(ClientError::Rpc(error)) if error.code == codes::HELD => {
             let mut held = error.data.unwrap_or_else(|| json!({}));
             if let Some(id) = held.get("hold_id").and_then(Value::as_i64) {
-                held["link"] = json!(format!("regards://hold/{id}"));
+                held["link"] = json!(format!("zenobox://hold/{id}"));
             }
             Outcome::Held(shape(held, Links::None))
         }
@@ -865,7 +865,7 @@ pub(crate) fn shape(mut value: Value, links: Links) -> Value {
         Links::Drafts => link_drafts(&mut value),
         Links::Hold => {
             if let Some(id) = value.get("id").and_then(Value::as_i64) {
-                value["link"] = json!(format!("regards://hold/{id}"));
+                value["link"] = json!(format!("zenobox://hold/{id}"));
             }
         }
     }
@@ -897,7 +897,7 @@ fn dates(value: &mut Value, in_cursor: bool) {
 fn link_messages(value: &mut Value) {
     let add = |message: &mut Value| {
         if let Some(id) = message.get("id").and_then(Value::as_i64) {
-            message["link"] = json!(format!("regards://message/{id}"));
+            message["link"] = json!(format!("zenobox://message/{id}"));
         }
     };
     for key in ["messages", "top", "entries"] {
@@ -918,7 +918,7 @@ fn link_messages(value: &mut Value) {
 fn link_drafts(value: &mut Value) {
     let add = |draft: &mut Value| {
         if let Some(id) = draft.get("id").and_then(Value::as_i64) {
-            draft["link"] = json!(format!("regards://draft/{id}"));
+            draft["link"] = json!(format!("zenobox://draft/{id}"));
         }
     };
     match value.get_mut("drafts") {
@@ -1153,10 +1153,10 @@ mod tests {
             Links::Messages,
         );
         assert_eq!(shaped["messages"][0]["received_at"], "1970-01-01T00:00:00.000Z");
-        assert_eq!(shaped["messages"][0]["link"], "regards://message/3");
+        assert_eq!(shaped["messages"][0]["link"], "zenobox://message/3");
         assert_eq!(shaped["next"]["received_at"], 86_400_000, "passed back as it came");
         let detail = shape(json!({ "message": { "id": 8 }, "text": "Hi" }), Links::Messages);
-        assert_eq!(detail["message"]["link"], "regards://message/8");
+        assert_eq!(detail["message"]["link"], "zenobox://message/8");
     }
 
     #[test]

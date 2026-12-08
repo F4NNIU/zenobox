@@ -15,7 +15,7 @@ import { useDialogFocus } from "./dialogFocus";
 import type { SavedSearch } from "./search";
 
 /** What dragging messages carries: the messages, and the account and folder each is in. */
-export const DRAG_TYPE = "application/x-regards-messages";
+export const DRAG_TYPE = "application/x-zenobox-messages";
 export interface DragPayload {
   ids: number[];
   accounts: string[];
@@ -41,7 +41,7 @@ const marked = (mark: "snoozed" | "reminders" | "aside"): Row => ({
 });
 
 /** What dragging a row within its section carries: its view key. */
-const ROW_TYPE = "application/x-regards-sidebar-row";
+const ROW_TYPE = "application/x-zenobox-sidebar-row";
 
 /** The top section, under the inbox, in this order (unless the person moved some). */
 const TOP: Row[] = [PINNED, DRAFTS, role("sent"), role("trash"), OUTBOX];
@@ -977,7 +977,7 @@ export interface SavedList {
   onReorder: (ids: number[]) => void;
 }
 
-const SAVED_TYPE = "application/x-regards-saved-search";
+const SAVED_TYPE = "application/x-zenobox-saved-search";
 
 /**
  * Saved searches under the folders: each runs again when opened; right-click

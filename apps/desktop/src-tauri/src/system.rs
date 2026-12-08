@@ -9,7 +9,7 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Pane {
-    /// Whether Regards may show notifications.
+    /// Whether Zenobox may show notifications.
     Notifications,
     /// Which app opens `mailto:` links.
     DefaultApps,
@@ -112,29 +112,29 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
-/// The link that offers Regards to Cursor as an MCP server, for the person
+/// The link that offers Zenobox to Cursor as an MCP server, for the person
 /// to confirm there (cursor.com/docs/context/mcp/install-links): its settings
 /// as in `~/.cursor/mcp.json`, in base64.
 fn cursor_link() -> String {
-    let config = base64(br#"{"command":"regards","args":["mcp"]}"#);
-    format!("cursor://anysphere.cursor-deeplink/mcp/install?name=regards&config={config}")
+    let config = base64(br#"{"command":"zenobox","args":["mcp"]}"#);
+    format!("cursor://anysphere.cursor-deeplink/mcp/install?name=zenobox&config={config}")
 }
 
-/// Open Cursor, asking it to add Regards as an MCP server.
+/// Open Cursor, asking it to add Zenobox as an MCP server.
 #[tauri::command]
 pub(crate) fn add_to_cursor() -> Result<(), String> {
     open::that_detached(cursor_link()).map_err(|error| format!("could not open Cursor: {error}"))
 }
 
-/// The link that offers Regards to LM Studio as an MCP server, for the
+/// The link that offers Zenobox to LM Studio as an MCP server, for the
 /// person to confirm there (lmstudio.ai/docs/app/mcp/deeplink): its entry
 /// as in LM Studio's `mcp.json`, in base64.
 fn lm_studio_link() -> String {
-    let config = base64(br#"{"command":"regards","args":["mcp"]}"#).replace('=', "%3D");
-    format!("lmstudio://add_mcp?name=regards&config={config}")
+    let config = base64(br#"{"command":"zenobox","args":["mcp"]}"#).replace('=', "%3D");
+    format!("lmstudio://add_mcp?name=zenobox&config={config}")
 }
 
-/// Open LM Studio, asking it to add Regards as an MCP server.
+/// Open LM Studio, asking it to add Zenobox as an MCP server.
 #[tauri::command]
 pub(crate) fn add_to_lm_studio() -> Result<(), String> {
     open::that_detached(lm_studio_link()).map_err(|error| format!("could not open LM Studio: {error}"))
@@ -152,7 +152,7 @@ mod tests {
         assert_eq!(base64(b"foo"), "Zm9v");
         assert_eq!(
             cursor_link(),
-            "cursor://anysphere.cursor-deeplink/mcp/install?name=regards&config=eyJjb21tYW5kIjoicmVnYXJkcyIsImFyZ3MiOlsibWNwIl19"
+            "cursor://anysphere.cursor-deeplink/mcp/install?name=zenobox&config=eyJjb21tYW5kIjoiemVub2JveCIsImFyZ3MiOlsibWNwIl19"
         );
     }
 
@@ -160,7 +160,7 @@ mod tests {
     fn lm_studio_is_offered_the_mcp_server_in_base64() {
         assert_eq!(
             lm_studio_link(),
-            "lmstudio://add_mcp?name=regards&config=eyJjb21tYW5kIjoicmVnYXJkcyIsImFyZ3MiOlsibWNwIl19"
+            "lmstudio://add_mcp?name=zenobox&config=eyJjb21tYW5kIjoiemVub2JveCIsImFyZ3MiOlsibWNwIl19"
         );
     }
 

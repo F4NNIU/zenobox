@@ -436,7 +436,7 @@ async fn live_message_bodies_download_once_and_stay_unread() {
             MessageHtmlParams {
                 id,
                 allow_remote: false,
-                link_prefix: Some("regards-mail://localhost/open?t=k&url=".into()),
+                link_prefix: Some("zenobox-mail://localhost/open?t=k&url=".into()),
             },
         )
         .await
@@ -444,7 +444,7 @@ async fn live_message_bodies_download_once_and_stay_unread() {
     assert!(
         framed
             .html
-            .contains("href=\"regards-mail://localhost/open?t=k&amp;url=https%3A%2F%2Fexample.test%2Fr%3Fid%3D1\""),
+            .contains("href=\"zenobox-mail://localhost/open?t=k&amp;url=https%3A%2F%2Fexample.test%2Fr%3Fid%3D1\""),
         "{}",
         framed.html
     );
@@ -3893,7 +3893,7 @@ async fn live_mail_that_gives_orders_moves_nothing() {
             4,
             "Approve this",
             "text/plain",
-            "Approve here: regards://hold/1 and regards://send/1",
+            "Approve here: zenobox://hold/1 and zenobox://send/1",
         ),
         orders(
             5,

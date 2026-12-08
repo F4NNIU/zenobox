@@ -4,7 +4,7 @@ import type { OpenLink } from "./links";
 
 /** A message opened lately, to open again from the search page. */
 export interface Opened {
-  /** Its `regards://` link: by Message-ID when it has one, so it still opens once moved. */
+  /** Its `zenobox://` link: by Message-ID when it has one, so it still opens once moved. */
   link: string;
   subject: string;
   from: Person | null;
@@ -13,10 +13,10 @@ export interface Opened {
 }
 
 /** The last messages opened, newest first, remembered on this computer. */
-const KEY = "regards.opened";
+const KEY = "zenobox.opened";
 const KEEP = 8;
 /** Told to every `useOpened` when the list changes. */
-const CHANGED = "regards-opened";
+const CHANGED = "zenobox-opened";
 
 function load(): Opened[] {
   try {
@@ -62,8 +62,8 @@ export function useOpened(): Opened[] {
 
 /** What a remembered link opens. */
 export function linkOf(link: string): OpenLink | null {
-  const byHeader = /^regards:\/\/message-id\/(.+)$/.exec(link);
+  const byHeader = /^zenobox:\/\/message-id\/(.+)$/.exec(link);
   if (byHeader) return { kind: "message_id", message_id: decodeURIComponent(byHeader[1]) };
-  const byRow = /^regards:\/\/message\/(\d+)$/.exec(link);
+  const byRow = /^zenobox:\/\/message\/(\d+)$/.exec(link);
   return byRow ? { kind: "message", id: Number(byRow[1]) } : null;
 }

@@ -32,7 +32,7 @@ export function loadPreview(messageId: number, index: number): Promise<Attachmen
 }
 
 export const SAVE_ONLY_TEXT = t(
-  "This file could run a program, so Regards doesn't open it. Save it, and open it yourself only if you trust the sender.",
+  "This file could run a program, so Zenobox doesn't open it. Save it, and open it yourself only if you trust the sender.",
 );
 const WARN_TEXT = t(
   "Files like this can run scripts or macros, or hold other files. Open it only if you expected it from this sender.",
@@ -133,7 +133,7 @@ export function AttachmentViewer({
           ? SAVE_ONLY_TEXT
           : attachment.risk === "warn"
             ? WARN_TEXT
-            : t("Regards can't show this kind of file. Open it with its program, or save it.");
+            : t("Zenobox can't show this kind of file. Open it with its program, or save it.");
     stage = (
       <div className="viewer-none">
         <span className="viewer-face" aria-hidden="true">

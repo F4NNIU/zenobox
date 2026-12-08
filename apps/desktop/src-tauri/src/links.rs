@@ -1,9 +1,9 @@
 //! Links opened from outside the app.
 //!
-//! - **`regards://`** (ADR-0012 §5): agents give them (`regards://message/42`)
+//! - **`zenobox://`** (ADR-0012 §5): agents give them (`zenobox://message/42`)
 //!   so the person can see in the app what an agent found or did. Only
 //!   `message`, `draft` and `hold` with a number are taken.
-//! - **`mailto:`** (RFC 6068), once Regards is the person's mail app: a new
+//! - **`mailto:`** (RFC 6068), once Zenobox is the person's mail app: a new
 //!   message to write, with its recipients, subject and text.
 //!
 //! A link only opens a view or a draft, never acts (nothing is sent): any
@@ -30,8 +30,8 @@ pub(crate) enum Open {
     Hold {
         id: i64,
     },
-    /// A message by its Message-ID (`regards://message-id/…`): links copied
-    /// in Regards, which still work once the message has moved.
+    /// A message by its Message-ID (`zenobox://message-id/…`): links copied
+    /// in Zenobox, which still work once the message has moved.
     MessageId {
         message_id: String,
     },
@@ -54,7 +54,7 @@ const MAX_RECIPIENTS: usize = 100;
 const MAX_SUBJECT: usize = 998;
 const MAX_BODY: usize = 64 * 1024;
 
-/// A link that came before the window could take it (the one Regards was
+/// A link that came before the window could take it (the one Zenobox was
 /// started with), kept until the UI asks.
 #[derive(Default)]
 pub(crate) struct Pending(Mutex<Option<Open>>);
@@ -63,7 +63,7 @@ pub(crate) fn parse(url: &str) -> Option<Open> {
     if url.len() > 6 && url[..7].eq_ignore_ascii_case("mailto:") {
         return mailto(&url[7..]).map(Open::Compose);
     }
-    let rest = url.strip_prefix("regards://")?.trim_end_matches('/');
+    let rest = url.strip_prefix("zenobox://")?.trim_end_matches('/');
     if let Some(encoded) = rest.strip_prefix("message-id/") {
         return message_id(encoded).map(|message_id| Open::MessageId { message_id });
     }
@@ -80,7 +80,7 @@ pub(crate) fn parse(url: &str) -> Option<Open> {
     })
 }
 
-/// The Message-ID in a `regards://message-id/…` link, decoded: one part, no
+/// The Message-ID in a `zenobox://message-id/…` link, decoded: one part, no
 /// query, and nothing a Message-ID cannot hold.
 fn message_id(encoded: &str) -> Option<String> {
     if encoded.is_empty() || encoded.contains(['/', '?', '#']) {
@@ -173,7 +173,7 @@ fn clip(mut text: String, most: usize) -> String {
     text
 }
 
-/// The `mailto:` links among a program's arguments. Regards registers that
+/// The `mailto:` links among a program's arguments. Zenobox registers that
 /// scheme only when the person asks ([`make_mail_app`]), so the deep-link
 /// plugin, which takes only the configured schemes, leaves these to us.
 pub(crate) fn mailto_args(args: &[String]) -> Vec<String> {
@@ -183,7 +183,7 @@ pub(crate) fn mailto_args(args: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Show the window and open what the links name. Those Regards was started
+/// Show the window and open what the links name. Those Zenobox was started
 /// with are kept too, for the UI to take once it is there.
 pub(crate) fn open(app: &AppHandle, urls: impl IntoIterator<Item = String>, at_start: bool) {
     for url in urls {
@@ -207,7 +207,7 @@ pub(crate) fn link_take(pending: tauri::State<'_, Pending>) -> Option<Open> {
     pending.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take()
 }
 
-/// Whether Regards opens `mailto:` links here (as far as it can tell).
+/// Whether Zenobox opens `mailto:` links here (as far as it can tell).
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct MailAppStatus {
     registered: bool,
@@ -224,17 +224,17 @@ pub(crate) fn mail_app_status(app: AppHandle) -> MailAppStatus {
     }
 }
 
-/// The person asked: open `mailto:` links in Regards. On Windows the
+/// The person asked: open `mailto:` links in Zenobox. On Windows the
 /// system's Default apps then opens, to confirm it there.
 #[tauri::command]
 pub(crate) fn make_mail_app(app: AppHandle) -> Result<(), String> {
     if cfg!(target_os = "macos") {
-        return Err("on macOS, choose Regards as the default mail app in Mail, under Settings › General".into());
+        return Err("on macOS, choose Zenobox as the default mail app in Mail, under Settings › General".into());
     }
     use tauri_plugin_deep_link::DeepLinkExt;
     app.deep_link()
         .register("mailto")
-        .map_err(|error| format!("could not make Regards your mail app: {error}"))?;
+        .map_err(|error| format!("could not make Zenobox your mail app: {error}"))?;
     if cfg!(windows) {
         let _ = open::that_detached("ms-settings:defaultapps");
     }
@@ -247,23 +247,23 @@ mod tests {
 
     #[test]
     fn only_links_to_a_message_draft_or_hold_open_anything() {
-        assert_eq!(parse("regards://message/42"), Some(Open::Message { id: 42 }));
-        assert_eq!(parse("regards://hold/7/"), Some(Open::Hold { id: 7 }));
-        assert_eq!(parse("regards://draft/3"), Some(Open::Draft { id: 3 }));
+        assert_eq!(parse("zenobox://message/42"), Some(Open::Message { id: 42 }));
+        assert_eq!(parse("zenobox://hold/7/"), Some(Open::Hold { id: 7 }));
+        assert_eq!(parse("zenobox://draft/3"), Some(Open::Draft { id: 3 }));
         assert_eq!(
             serde_json::to_value(Open::Message { id: 42 }).unwrap(),
             serde_json::json!({ "kind": "message", "id": 42 }),
             "as the UI has them"
         );
         for other in [
-            "regards://send/3",
-            "regards://message/",
-            "regards://message/-1",
-            "regards://message/4?then=send",
-            "regards://message/4/delete",
-            "regards://message/99999999999999999999",
+            "zenobox://send/3",
+            "zenobox://message/",
+            "zenobox://message/-1",
+            "zenobox://message/4?then=send",
+            "zenobox://message/4/delete",
+            "zenobox://message/99999999999999999999",
             "https://message/4",
-            "regards:message/4",
+            "zenobox:message/4",
         ] {
             assert_eq!(parse(other), None, "{other}");
         }
@@ -272,23 +272,23 @@ mod tests {
     #[test]
     fn a_link_by_message_id_opens_whichever_copy_is_stored() {
         assert_eq!(
-            parse("regards://message-id/plan.2026%2B1%40x@example.test"),
+            parse("zenobox://message-id/plan.2026%2B1%40x@example.test"),
             Some(Open::MessageId {
                 message_id: "plan.2026+1@x@example.test".into()
             })
         );
         assert_eq!(
-            serde_json::to_value(parse("regards://message-id/a@b").unwrap()).unwrap(),
+            serde_json::to_value(parse("zenobox://message-id/a@b").unwrap()).unwrap(),
             serde_json::json!({ "kind": "message_id", "message_id": "a@b" }),
             "as the UI has them"
         );
         for other in [
-            "regards://message-id/",
-            "regards://message-id/a@b/delete",
-            "regards://message-id/a@b?then=send",
-            "regards://message-id/a%20b@x",
-            "regards://message-id/%3Ca@b%3E",
-            "regards://message-id/%FF@x",
+            "zenobox://message-id/",
+            "zenobox://message-id/a@b/delete",
+            "zenobox://message-id/a@b?then=send",
+            "zenobox://message-id/a%20b@x",
+            "zenobox://message-id/%3Ca@b%3E",
+            "zenobox://message-id/%FF@x",
         ] {
             assert_eq!(parse(other), None, "{other}");
         }
@@ -328,7 +328,7 @@ mod tests {
         assert_eq!(capped.to.len(), MAX_RECIPIENTS);
         assert_eq!(capped.body.len(), MAX_BODY);
         assert_eq!(
-            mailto_args(&["regards.exe".into(), "mailto:a@b.test".into(), "--background".into()]),
+            mailto_args(&["zenobox.exe".into(), "mailto:a@b.test".into(), "--background".into()]),
             ["mailto:a@b.test"]
         );
     }

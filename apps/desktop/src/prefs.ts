@@ -3,7 +3,7 @@ import type { PresetPrefs } from "./snooze";
 
 /**
  * How the person likes the app to behave, kept on this computer
- * (localStorage). Each default is how Regards behaved before the setting
+ * (localStorage). Each default is how Zenobox behaved before the setting
  * existed, so nothing changes until the person changes it.
  */
 export interface Prefs {
@@ -58,14 +58,14 @@ export interface Prefs {
    * key cannot archive or delete mail (WCAG 2.1.4).
    */
   singleKeys: boolean;
-  /** Which keys do what (Settings › Shortcuts): Regards' own set, an earlier one, or another mail app's. */
+  /** Which keys do what (Settings › Shortcuts): Zenobox' own set, an earlier one, or another mail app's. */
   keySet: KeySet;
   /**
    * Keys the person chose for message actions, by action (Settings ›
    * Shortcuts): in place of the key set's; an empty list for none.
    */
   myKeys: Record<string, string[]>;
-  /** The language of the app (Settings › General): the system's, when Regards speaks it, or one chosen. */
+  /** The language of the app (Settings › General): the system's, when Zenobox speaks it, or one chosen. */
   language: Language;
   /** The unread counts beside the folders. */
   sidebarCounts: boolean;
@@ -85,7 +85,7 @@ export interface Prefs {
 
 /**
  * "standard": the keys desktop mail apps commonly share (E done, S snooze,
- * R reply all, Shift+R reply). "classic": the keys of earlier Regards versions.
+ * R reply all, Shift+R reply). "classic": the keys of earlier Zenobox versions.
  * The others: those of another mail app, for people used to it (keysets.ts).
  */
 export type KeySet = "standard" | "classic" | "gmail" | "apple" | "superhuman";
@@ -165,7 +165,7 @@ export const COLOUR_NAMES: Record<string, string> = {
 /** The colours an account can take, readable on both themes. */
 export const ACCOUNT_COLOURS = ["#1d7a61", "#3b7dd8", "#8b5cc8", "#c8507a", "#d4891f", "#2a9d9a", "#66717f", "#b5562f"];
 
-const KEY = "regards.prefs";
+const KEY = "zenobox.prefs";
 
 function load(): Prefs {
   try {

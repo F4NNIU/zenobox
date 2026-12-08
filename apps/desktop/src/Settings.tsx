@@ -133,7 +133,7 @@ export function Settings({
           >
             {me ? <Avatar person={{ name: me.display_name, address: me.email }} size="md" /> : <Icon name="user" />}
             <span>
-              <strong>{me?.display_name || t("Regards")}</strong>
+              <strong>{me?.display_name || t("Zenobox")}</strong>
               {me && <span className="muted">{me.email}</span>}
             </span>
           </button>
@@ -217,7 +217,7 @@ const windowLabel = (seconds: number) => (seconds < 60 ? `${seconds} s` : `${sec
 const COMING: ReadonlySet<AgentAccess> = new Set();
 
 /**
- * What agents (AI assistants and other programs using Regards through its
+ * What agents (AI assistants and other programs using Zenobox through its
  * command line) may do with each account. Only this page changes it; an
  * agent that is refused is sent here, by this name.
  */
@@ -293,7 +293,7 @@ function AgentsTab({
     <>
       <h3>{t("Agents")}</h3>
       <p className="muted settings-lead">
-        {t("Agents are AI assistants and other programs that work with your mail through Regards' command line. Each account decides what they may do. Only this page can change it: an agent can't give itself more.")}
+        {t("Agents are AI assistants and other programs that work with your mail through Zenobox' command line. Each account decides what they may do. Only this page can change it: an agent can't give itself more.")}
       </p>
       {error && <p className="error" role="alert">{error}</p>}
       <AgentsGate />
@@ -605,7 +605,7 @@ function AccountRow({
         <AccountName account={account} />
         {!provider && <AccountLogin key={password} account={account} open={password > 0 ? "password" : null} />}
         <label className="account-title">
-          {t("Label in Regards")}
+          {t("Label in Zenobox")}
           <input
             className="input"
             placeholder={account.email}
@@ -848,11 +848,11 @@ export function ShortcutList() {
   );
 }
 
-/** What can be chosen as the keys in use: Regards' own, or those of a mail app the person knows. */
+/** What can be chosen as the keys in use: Zenobox' own, or those of a mail app the person knows. */
 const KEY_SETS: { id: KeySet; name: string; about: string }[] = [
-  { id: "standard", name: "Regards", about: t("E done, S snooze, R reply all, Shift+R reply.") },
-  { id: "classic", name: t("Regards Classic"), about: t("The keys of earlier Regards versions.") },
-  { id: "apple", name: "Apple Mail", about: t("Apple Mail's keys, with {key} for Command. What it has no key for keeps its Regards key.", { key: MOD_KEY }) },
+  { id: "standard", name: "Zenobox", about: t("E done, S snooze, R reply all, Shift+R reply.") },
+  { id: "classic", name: t("Zenobox Classic"), about: t("The keys of earlier Zenobox versions.") },
+  { id: "apple", name: "Apple Mail", about: t("Apple Mail's keys, with {key} for Command. What it has no key for keeps its Zenobox key.", { key: MOD_KEY }) },
   { id: "gmail", name: "Gmail", about: t("Gmail's keys, one at a time: two-key moves such as G then I are not here.") },
   { id: "superhuman", name: "Superhuman", about: t("Superhuman's keys. Enter opens a message here, so A is reply all.") },
 ];

@@ -7,7 +7,7 @@ use regards_ipc::{Client, ClientError, Launcher};
 use std::path::PathBuf;
 
 fn program() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_regards"))
+    PathBuf::from(env!("CARGO_BIN_EXE_zenobox"))
 }
 
 /// Stops a daemon left behind by a failed assertion, before the temp dir goes.

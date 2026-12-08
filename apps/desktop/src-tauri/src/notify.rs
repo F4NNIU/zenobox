@@ -10,10 +10,10 @@
 //! - **When:** after changes from the daemon, a moment later so a burst comes
 //!   in one look, and once at start for what happened while the app was closed.
 //! - **How many:** up to three, one each; more become one summary.
-//! - **Not shown** while Regards' window has the focus (the app shows them), or
+//! - **Not shown** while Zenobox' window has the focus (the app shows them), or
 //!   when turned off in the tray. Either way they are marked shown.
 //! - **What they say:** who and the subject, never the message's text.
-//! - **A click** brings Regards to the front on the message a notification is
+//! - **A click** brings Zenobox to the front on the message a notification is
 //!   about: new mail, back from snooze, no reply yet (Windows; elsewhere the
 //!   plugin cannot tell of clicks yet).
 
@@ -194,7 +194,7 @@ async fn show_new(app: &AppHandle) -> Result<(), String> {
 }
 
 /// One notification: what it says, and the message a click on it opens
-/// (`None`: just Regards).
+/// (`None`: just Zenobox).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Shown {
     title: String,
@@ -202,12 +202,12 @@ struct Shown {
     opens: Option<i64>,
 }
 
-/// What a click on a notification does: Regards comes to the front, on the
+/// What a click on a notification does: Zenobox comes to the front, on the
 /// message it is about if there is one.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn clicked(app: &AppHandle, opens: Option<i64>) {
     match opens {
-        Some(id) => crate::links::open(app, [format!("regards://message/{id}")], false),
+        Some(id) => crate::links::open(app, [format!("zenobox://message/{id}")], false),
         None => crate::background::show(app),
     }
 }
@@ -309,7 +309,7 @@ fn text(notice: &NoticeView) -> Shown {
         ),
     };
     // Back from snooze, or no reply yet: that message. The others are about
-    // the Outbox or an agent, and open Regards as it is.
+    // the Outbox or an agent, and open Zenobox as it is.
     let opens = match notice.kind {
         NoticeKind::SnoozeEnded | NoticeKind::ReminderDue => notice.message_id,
         _ => None,
@@ -354,7 +354,7 @@ fn summary(notices: &[NoticeView], new_mail: usize) -> Shown {
     .map(|(n, one, many)| crate::lang::count(n, one, many))
     .collect();
     Shown {
-        title: "Regards".into(),
+        title: "Zenobox".into(),
         body: parts.join(", "),
         opens: None,
     }
@@ -481,7 +481,7 @@ mod tests {
                 &[notice(NoticeKind::SnoozeEnded, "a", &[])],
                 &[person.clone(), person.clone(), person]
             )),
-            [("Regards".to_owned(), "3 new messages, 1 back from snooze".to_owned())]
+            [("Zenobox".to_owned(), "3 new messages, 1 back from snooze".to_owned())]
         );
     }
 
@@ -497,7 +497,7 @@ mod tests {
         assert_eq!(
             said(texts(&many, &[])),
             [(
-                "Regards".to_owned(),
+                "Zenobox".to_owned(),
                 "3 back from snooze, 1 reminder, 1 message not sent".to_owned()
             )]
         );
@@ -515,8 +515,8 @@ mod tests {
             .into_iter()
             .map(|shown| shown.opens)
             .collect();
-        assert_eq!(opens, [Some(9), Some(7), None], "the Outbox ones open Regards as it is");
-        // A summary is about several: Regards, as it is.
+        assert_eq!(opens, [Some(9), Some(7), None], "the Outbox ones open Zenobox as it is");
+        // A summary is about several: Zenobox, as it is.
         let many = [snoozed.clone(), snoozed.clone(), snoozed.clone(), snoozed];
         assert_eq!(texts(&many, &[])[0].opens, None);
     }

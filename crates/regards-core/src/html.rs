@@ -1127,18 +1127,18 @@ mod tests {
     fn web_links_can_point_back_at_the_frame_host() {
         let source = "<a href=\"https://example.test/a?b=1&amp;c=d e\">site</a> <a href=\" HTTP://x.test\">x</a> \
              <a href=\"mailto:ada@example.test\">mail</a> <a href=\"javascript:steal()\">bad</a> \
-             <a href=\"regards-mail://localhost/open?t=forged&amp;url=x\">forged</a>";
+             <a href=\"zenobox-mail://localhost/open?t=forged&amp;url=x\">forged</a>";
         let (html, _) = sanitize(
             source,
             false,
             &HashMap::new(),
-            Some("regards-mail://localhost/open?t=k&url="),
+            Some("zenobox-mail://localhost/open?t=k&url="),
             false,
         );
         // The attribute value was entity-decoded: `&amp;` is `&`, encoded here as %26.
         assert!(
             html.contains(
-                "href=\"regards-mail://localhost/open?t=k&amp;url=https%3A%2F%2Fexample.test%2Fa%3Fb%3D1%26c%3Dd%20e\""
+                "href=\"zenobox-mail://localhost/open?t=k&amp;url=https%3A%2F%2Fexample.test%2Fa%3Fb%3D1%26c%3Dd%20e\""
             ),
             "{html}"
         );
@@ -1156,7 +1156,7 @@ mod tests {
     fn rewritten_links_open_in_the_hidden_link_frame() {
         let raw = b"Content-Type: text/html\r\n\r\n<base target=\"_top\" href=\"https://evil.test/\">\
             <a href=\"https://example.test/\" target=\"_top\">site</a>\r\n";
-        let framed = render(raw, false, Some("regards-mail://localhost/open?t=k&url="))
+        let framed = render(raw, false, Some("zenobox-mail://localhost/open?t=k&url="))
             .unwrap()
             .html;
         assert!(

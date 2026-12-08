@@ -325,7 +325,7 @@ export const COMMANDS: Command[] = [
   { id: "zoomReset", label: t("Actual size"), icon: "single", part: "app", keys: both("Mod+0"), typing: true },
   { id: "settings", label: t("Settings"), icon: "settings", part: "app", keys: both("Mod+,") },
   { id: "help", label: t("Show these shortcuts"), icon: "help", part: "app", keys: both("?") },
-  { id: "quit", label: t("Quit Regards"), icon: "close", part: "app", keys: both("Mod+q") },
+  { id: "quit", label: t("Quit Zenobox"), icon: "close", part: "app", keys: both("Mod+q") },
 ];
 
 /** Each command's keys: the key set's, or the ones the person chose instead. */
@@ -528,6 +528,6 @@ function writing(): Line[] {
     { action: t("Discard the draft, in the composer"), ids: ["discard"] },
     { action: t("Go to From, Subject, To, Cc, Bcc, the text"), ids: ["toFrom", "toSubject", "toTo", "toCc", "toBcc", "toText"] },
     { action: t("Zoom in, zoom out, actual size"), ids: ["zoomIn", "zoomOut", "zoomReset"] },
-    { action: t("Quit Regards"), ids: ["quit"] },
+    { action: t("Quit Zenobox"), ids: ["quit"] },
   ];
 }

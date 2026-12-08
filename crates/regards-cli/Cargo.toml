@@ -1,6 +1,6 @@
 [package]
 name = "regards-cli"
-description = "The regards command-line tool: daemon control now, mail and agent commands later"
+description = "The Zenobox command-line tool: daemon control now, mail and agent commands later"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "regards"
+name = "zenobox"
 path = "src/main.rs"
 
 [dependencies]

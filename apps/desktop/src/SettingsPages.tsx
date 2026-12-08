@@ -45,7 +45,7 @@ import { EraseEverything } from "./EraseEverything";
 import { TimeInput } from "./TimePicker";
 
 /** Where the project lives, for help and reports. */
-const PROJECT_URL = "https://github.com/lucienPochon/regards";
+const PROJECT_URL = "https://github.com/lucienPochon/zenobox";
 
 /**
  * General: how the app runs, what happens after a message leaves the list,
@@ -77,7 +77,7 @@ export function GeneralPage({ accounts }: { accounts: AccountSummary[] }) {
     <>
       <h3>{t("General")}</h3>
       {error && <p className="error" role="alert">{error}</p>}
-      <Option icon="text" label={t("Language")} description={t("Regards in English, in French or in Chinese. Like this computer: the language the computer is set to, when Regards speaks it.")}>
+      <Option icon="text" label={t("Language")} description={t("Zenobox in English, in French or in Chinese. Like this computer: the language the computer is set to, when Zenobox speaks it.")}>
         <Select
           label={t("Language")}
           value={prefs.language}
@@ -96,12 +96,12 @@ export function GeneralPage({ accounts }: { accounts: AccountSummary[] }) {
       </Option>
       <Option
         icon="logo"
-        label={t("Start Regards when you log in")}
+        label={t("Start Zenobox when you log in")}
         description={t("In the tray, without opening a window, so mail is up to date when you look.")}
       >
         {background && (
           <Toggle
-            label={t("Start Regards when you log in")}
+            label={t("Start Zenobox when you log in")}
             on={background.start_at_login}
             onChange={(on) => changeBackground("start_at_login", on)}
           />
@@ -112,8 +112,8 @@ export function GeneralPage({ accounts }: { accounts: AccountSummary[] }) {
         label={t("Keep running when the window is closed")}
         description={
           background?.close_to_tray === false
-            ? t("Off: closing the window quits Regards. Snoozed mail, reminders and scheduled messages then wait until it is open again.")
-            : t("Regards stays in the tray, so snoozed mail comes back and scheduled messages go. They need this computer to be on.")
+            ? t("Off: closing the window quits Zenobox. Snoozed mail, reminders and scheduled messages then wait until it is open again.")
+            : t("Zenobox stays in the tray, so snoozed mail comes back and scheduled messages go. They need this computer to be on.")
         }
       >
         {background && (
@@ -247,7 +247,7 @@ export function GeneralPage({ accounts }: { accounts: AccountSummary[] }) {
 }
 
 /**
- * Regards as the mail app: email links (mailto:) on web pages and in other apps
+ * Zenobox as the mail app: email links (mailto:) on web pages and in other apps
  * open a new message here. Registered only when the person asks; on Windows the
  * system's Default apps then opens to confirm, and on macOS Mail's settings choose.
  */
@@ -278,21 +278,21 @@ function MailApp() {
     : status.registered
       ? t("Email links on web pages and in other apps open a new message here. Nothing is sent until you send it.")
       : !status.can_register
-        ? t("On a Mac, the mail app is chosen in Mail, under Settings › General: choose Regards there.")
+        ? t("On a Mac, the mail app is chosen in Mail, under Settings › General: choose Zenobox there.")
         : asked && /Win/.test(navigator.platform)
-          ? t("Confirm it in Default apps, which just opened: choose Regards for MAILTO.")
+          ? t("Confirm it in Default apps, which just opened: choose Zenobox for MAILTO.")
           : t("Email links on web pages and in other apps would open a new message here.");
   return (
     <Option icon="mail" label={t("Mail app")} description={description}>
       {status.registered ? (
         <span className="muted mail-app-yes">
           <Icon name="check" size={15} />
-          {t("Regards")}
+          {t("Zenobox")}
         </span>
       ) : (
         status.can_register && (
           <button type="button" className="btn small" onClick={make}>
-            {t("Make Regards your mail app")}
+            {t("Make Zenobox your mail app")}
           </button>
         )
       )}
@@ -449,7 +449,7 @@ export function AppearancePage({
           onChange={(density) => setPrefs({ density })}
         />
       </Option>
-      <Option icon="user" label={t("Pictures of people")} description={t("The coloured circles with initials. Regards never fetches people's pictures.")}>
+      <Option icon="user" label={t("Pictures of people")} description={t("The coloured circles with initials. Zenobox never fetches people's pictures.")}>
         <Select
           label={t("Pictures of people")}
           value={prefs.avatars}
@@ -615,7 +615,7 @@ export function NotificationsPage({ accounts }: { accounts: AccountSummary[] }) 
         label={t("Show notifications")}
         description={
           off
-            ? t("Off: Regards shows none, whatever is chosen below. The tray icon's menu has the same switch.")
+            ? t("Off: Zenobox shows none, whatever is chosen below. The tray icon's menu has the same switch.")
             : t("They show who and the subject, never the message. The tray icon's menu has the same switch.")
         }
       >
@@ -661,7 +661,7 @@ export function NotificationsPage({ accounts }: { accounts: AccountSummary[] }) 
             );
           })}
           <p className="muted settings-note">
-            {t("Mail that came while Regards was off is told of when it starts. Not the mail already there when an account is added, nor what you already read elsewhere. When several arrive at once, they come as one.")}
+            {t("Mail that came while Zenobox was off is told of when it starts. Not the mail already there when an account is added, nor what you already read elsewhere. When several arrive at once, they come as one.")}
           </p>
           <h4 className="settings-subhead">{t("Also tell me when")}</h4>
           {NOTICES.map((notice) => (
@@ -678,7 +678,7 @@ export function NotificationsPage({ accounts }: { accounts: AccountSummary[] }) 
       <LinkRow
         icon="settings"
         label={t("This computer's notification settings")}
-        detail={t("Sounds, banners and quiet hours are set there, for Regards as for any app")}
+        detail={t("Sounds, banners and quiet hours are set there, for Zenobox as for any app")}
         onOpen={systemSettings}
       />
       {badge && (
@@ -738,7 +738,7 @@ export function NotificationsPage({ accounts }: { accounts: AccountSummary[] }) 
             })}
         </>
       )}
-      <h4 className="settings-subhead">{t("In Regards")}</h4>
+      <h4 className="settings-subhead">{t("In Zenobox")}</h4>
       <Option icon="inbox" label={t("Unread counts in the sidebar")} description={t("Beside the inbox and each account's inbox.")}>
         <Toggle label={t("Unread counts in the sidebar")} on={prefs.sidebarCounts} onChange={(sidebarCounts) => setPrefs({ sidebarCounts })} />
       </Option>
@@ -1243,8 +1243,8 @@ function Troubleshooting({
         label={t("Detailed logs")}
         description={
           changed
-            ? t("Takes effect the next time Regards starts.")
-            : t("The service writes down more of what it does, to find a problem. Takes effect the next time Regards starts.")
+            ? t("Takes effect the next time Zenobox starts.")
+            : t("The service writes down more of what it does, to find a problem. Takes effect the next time Zenobox starts.")
         }
       >
         {detailed !== null && (
@@ -1269,8 +1269,8 @@ function Troubleshooting({
         label={t("Log connections")}
         description={
           connections
-            ? t("Logging now: the commands and replies between Regards and your mail servers, never your mail, addresses or passwords. Saved diagnostics include it, and so name your mail servers.")
-            : t("The commands and replies between Regards and your mail servers, never your mail, addresses or passwords. Starts and stops at once.")
+            ? t("Logging now: the commands and replies between Zenobox and your mail servers, never your mail, addresses or passwords. Saved diagnostics include it, and so name your mail servers.")
+            : t("The commands and replies between Zenobox and your mail servers, never your mail, addresses or passwords. Starts and stops at once.")
         }
       >
         {connections !== null && (
@@ -1344,7 +1344,7 @@ export function SupportPage({
       <div className="about-head">
         <AppMark size={56} />
         <div>
-          <h3>{t("Regards")}</h3>
+          <h3>{t("Zenobox")}</h3>
           <p className="muted">{t("Pre-alpha · local-first email")}</p>
         </div>
       </div>
@@ -1386,7 +1386,7 @@ export function SupportPage({
       <LinkRow
         icon="text"
         label={t("Open-source licences")}
-        detail={t("Regards' own, and those of the projects it is built on")}
+        detail={t("Zenobox' own, and those of the projects it is built on")}
         onOpen={() => setLicences(true)}
       />
       <h4 className="settings-subhead">{t("This computer")}</h4>

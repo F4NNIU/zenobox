@@ -42,10 +42,10 @@ describe("a refused account", () => {
   });
 
   it("has no check when no server was asked", async () => {
-    invoke.mockRejectedValueOnce("Regards is quitting");
+    invoke.mockRejectedValueOnce("Zenobox is quitting");
     const failure = await setLogin({ ...input, id: "a1" }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(AccountCheckError);
     expect((failure as InstanceType<typeof AccountCheckError>).check).toBeNull();
-    expect(String(failure)).toBe("Regards is quitting");
+    expect(String(failure)).toBe("Zenobox is quitting");
   });
 });

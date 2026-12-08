@@ -12,7 +12,7 @@ async fn regards(data: &Path, args: &[&str]) -> (i32, Value) {
     let (data, args): (std::path::PathBuf, Vec<String>) =
         (data.to_owned(), args.iter().map(|a| (*a).to_owned()).collect());
     let output = tokio::task::spawn_blocking(move || {
-        std::process::Command::new(env!("CARGO_BIN_EXE_regards"))
+        std::process::Command::new(env!("CARGO_BIN_EXE_zenobox"))
             .arg("--json")
             .args(&args)
             .env(DATA_DIR_ENV, &data)
@@ -70,7 +70,7 @@ async fn regards_mcp_serves_the_same_tools_over_stdio() {
     let data = temp.path().to_owned();
 
     let replies = tokio::task::spawn_blocking(move || {
-        let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_regards"))
+        let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_zenobox"))
             .arg("mcp")
             .env(DATA_DIR_ENV, &data)
             .stdin(std::process::Stdio::piped())

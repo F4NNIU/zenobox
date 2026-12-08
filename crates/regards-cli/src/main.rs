@@ -1,4 +1,4 @@
-//! `regards`: the Regards command-line tool.
+//! `zenobox`: the Zenobox command-line tool.
 
 mod commands;
 mod logging;
@@ -23,7 +23,7 @@ const EXIT_NOT_RUNNING: u8 = 3;
 const EXIT_ALREADY_RUNNING: u8 = 4;
 
 #[derive(Parser)]
-#[command(name = "regards", version, about = "Regards: a local-first email client")]
+#[command(name = "zenobox", version, about = "Zenobox: a local-first email client")]
 struct Cli {
     /// Print machine-readable JSON instead of text.
     #[arg(long, global = true)]
@@ -44,11 +44,11 @@ enum Command {
     Mcp,
     /// Print instructions for agents (a skill file), or install them.
     Skill {
-        /// Write it as <DIR>/regards/SKILL.md (such as .claude/skills).
+        /// Write it as <DIR>/zenobox/SKILL.md (such as .claude/skills).
         #[arg(long, value_name = "DIR")]
         install: Option<std::path::PathBuf>,
     },
-    /// Remove everything Regards keeps on this computer: passwords, mail,
+    /// Remove everything Zenobox keeps on this computer: passwords, mail,
     /// settings and logs. What the Windows uninstaller runs when asked to
     /// remove the data too; in the app, it is Support › Remove everything.
     #[command(hide = true)]
@@ -131,7 +131,7 @@ async fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             if cli.json {
                 println!("{}", json!({ "version": VERSION, "build_id": BUILD_ID }));
             } else {
-                println!("regards {VERSION} (build {BUILD_ID})");
+                println!("zenobox {VERSION} (build {BUILD_ID})");
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -180,7 +180,7 @@ async fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     }
 }
 
-/// Everything Regards kept goes, with no daemon running: it is not asked,
+/// Everything Zenobox kept goes, with no daemon running: it is not asked,
 /// so that no connected program can have this done for it (`daemon.erase`
 /// stays the app's own).
 async fn erase(dirs: &DataDirs, confirm: &str, as_json: bool) -> anyhow::Result<ExitCode> {
@@ -189,7 +189,7 @@ async fn erase(dirs: &DataDirs, confirm: &str, as_json: bool) -> anyhow::Result<
     let credentials = match regards_daemon::erase_without_daemon(dirs, None).await {
         Ok(credentials) => credentials,
         Err(error @ DaemonError::AlreadyRunning(_)) => {
-            eprintln!("{error}. Quit Regards (or run `regards daemon stop`) first.");
+            eprintln!("{error}. Quit Zenobox (or run `zenobox daemon stop`) first.");
             return Ok(ExitCode::from(EXIT_ALREADY_RUNNING));
         }
         Err(error) => return Err(error.into()),
@@ -197,7 +197,7 @@ async fn erase(dirs: &DataDirs, confirm: &str, as_json: bool) -> anyhow::Result<
     if as_json {
         println!("{}", json!({ "erased": true, "credentials": credentials }));
     } else {
-        println!("Everything Regards kept on this computer was removed.");
+        println!("Everything Zenobox kept on this computer was removed.");
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -246,7 +246,7 @@ async fn daemon_run(dirs: DataDirs, ui_handoff: bool) -> anyhow::Result<ExitCode
         daemon
     };
     eprintln!(
-        "Regards daemon {VERSION} serving {} on {}",
+        "Zenobox daemon {VERSION} serving {} on {}",
         daemon.dirs().data().display(),
         daemon.endpoint()
     );
@@ -276,12 +276,12 @@ async fn daemon_start(dirs: DataDirs, as_json: bool) -> anyhow::Result<ExitCode>
         );
     } else if started {
         println!(
-            "Started the Regards daemon (pid {}). Its log is {}.",
+            "Started the Zenobox daemon (pid {}). Its log is {}.",
             health.pid,
             dirs.daemon_log().display()
         );
     } else {
-        println!("The Regards daemon is already running (pid {}).", health.pid);
+        println!("The Zenobox daemon is already running (pid {}).", health.pid);
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -294,7 +294,7 @@ async fn daemon_status(dirs: &DataDirs, as_json: bool) -> anyhow::Result<ExitCod
             if as_json {
                 println!("{}", json!({ "running": false, "endpoint": endpoint.to_string() }));
             } else {
-                println!("The Regards daemon is not running.");
+                println!("The Zenobox daemon is not running.");
             }
             return Ok(ExitCode::from(EXIT_NOT_RUNNING));
         }
@@ -317,13 +317,13 @@ async fn daemon_status(dirs: &DataDirs, as_json: bool) -> anyhow::Result<ExitCod
         );
     } else {
         println!(
-            "The Regards daemon is running (version {}, pid {}, up {}s).",
+            "The Zenobox daemon is running (version {}, pid {}, up {}s).",
             health.version, health.pid, health.uptime_secs
         );
         if !same_build {
             println!(
                 "Note: it was built from a different build ({}) than this CLI ({BUILD_ID}). \
-                 Run `regards daemon stop` and start it again to update it.",
+                 Run `zenobox daemon stop` and start it again to update it.",
                 health.build_id
             );
         }
@@ -361,9 +361,9 @@ async fn daemon_stop(dirs: &DataDirs, as_json: bool) -> anyhow::Result<ExitCode>
     if as_json {
         println!("{}", json!({ "stopped": stopped, "was_running": stopped }));
     } else if stopped {
-        println!("The Regards daemon is stopping.");
+        println!("The Zenobox daemon is stopping.");
     } else {
-        println!("The Regards daemon was not running.");
+        println!("The Zenobox daemon was not running.");
     }
     Ok(ExitCode::SUCCESS)
 }

@@ -123,7 +123,7 @@ export interface SearchControls {
  * The end of a list that has more to fetch. It keeps its height, so the list
  * does not jump, but the spinner is there only while a page is being fetched:
  * an animation left running out of sight keeps the window drawing, and
- * Regards then never rests.
+ * Zenobox then never rests.
  */
 export function ListEnd({ loading }: { loading: boolean }) {
   return (

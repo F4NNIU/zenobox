@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 export type Theme = "system" | "light" | "dark";
 
-const KEY = "regards.theme";
+const KEY = "zenobox.theme";
 
 export function savedTheme(): Theme {
   try {

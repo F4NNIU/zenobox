@@ -11,7 +11,7 @@ export interface Update {
 
 export interface UpdateStatus {
   /**
-   * Whether Regards checks for updates once a day. `null`: the person was
+   * Whether Zenobox checks for updates once a day. `null`: the person was
    * not asked yet. Ask once (a check tells GitHub this computer's address,
    * so it stays off until they say yes; see docs/privacy.md).
    */
@@ -49,7 +49,7 @@ export const checkForUpdate = () => invoke<Update | null>("update_check");
 export const openUpdate = () => invoke<void>("update_open");
 
 /**
- * Download the latest version, install it and start Regards again, as the
+ * Download the latest version, install it and start Zenobox again, as the
  * person asked. It does not resolve when it works: the app ends, and the new
  * one starts. Rejects with the reason if it could not; the download
  * (`openUpdate`) is then still there.

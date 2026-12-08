@@ -27,7 +27,7 @@ const SNAP_AFTER = 450;
 /**
  * On Windows the app draws its own caption buttons, over the top right of the
  * window: the app menu, minimise, maximise or restore, and close (which keeps
- * Regards in the tray when background mode is on). The band around them drags
+ * Zenobox in the tray when background mode is on). The band around them drags
  * the window. A message's own window has no app menu.
  */
 export function TitleBar({ onAppMenu }: { onAppMenu?: (anchor: Anchor) => void }) {

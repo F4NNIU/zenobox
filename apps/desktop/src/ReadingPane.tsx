@@ -196,7 +196,7 @@ export function ReadingPane({
   useEffect(() => {
     if (!detail) return;
     rememberOpened({
-      link: detail.link ?? `regards://message/${detail.message.id}`,
+      link: detail.link ?? `zenobox://message/${detail.message.id}`,
       subject: detail.message.subject,
       from: detail.message.from,
       at: Date.now(),
@@ -622,7 +622,7 @@ function ThreadMessage({
         {
           label: t("Copy link"),
           icon: "link",
-          onSelect: () => void navigator.clipboard?.writeText(ready.link ?? `regards://message/${message.id}`).catch(() => {}),
+          onSelect: () => void navigator.clipboard?.writeText(ready.link ?? `zenobox://message/${message.id}`).catch(() => {}),
         },
         {
           label: t("Copy as Markdown"),

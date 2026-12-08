@@ -1,12 +1,12 @@
-//! Background mode (ADR-0017 §1, on by default): Regards starts at login and
+//! Background mode (ADR-0017 §1, on by default): Zenobox starts at login and
 //! keeps running when its window closes, so snoozed mail comes back and
 //! scheduled messages go while the computer is on (ADR-0011).
 //!
-//! - **Tray:** an icon shows Regards is running. Its menu opens the window,
+//! - **Tray:** an icon shows Zenobox is running. Its menu opens the window,
 //!   turns background mode on or off, and quits. Quitting stops the service
 //!   too, and with it scheduled work.
 //! - **Closing the window** hides it while background mode is on; otherwise it
-//!   quits, as before. The first time, a notification says Regards is still
+//!   quits, as before. The first time, a notification says Zenobox is still
 //!   running and where to quit it (the onboarding ADR-0017 asks for).
 //! - **At login** the app starts with [`BACKGROUND_ARG`] and no window.
 //!   Development builds never register themselves to start at login.
@@ -38,12 +38,12 @@ pub(crate) const BACKGROUND_ARG: &str = "--background";
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
 struct Settings {
-    /// Closing the window leaves Regards in the tray.
+    /// Closing the window leaves Zenobox in the tray.
     background: bool,
     /// Start at login; `None`: as `background` (one setting before).
     start_at_login: Option<bool>,
     notifications: bool,
-    /// Told once that closing the window leaves Regards running.
+    /// Told once that closing the window leaves Zenobox running.
     told_tray: bool,
     /// Check for updates once a day; `None` until the person was asked.
     update_checks: Option<bool>,
@@ -139,10 +139,10 @@ impl Background {
         crate::lang::set(language);
         let tr = crate::lang::tr;
         if let Some(item) = self.open_item.lock().expect("never poisoned").as_ref() {
-            let _ = item.set_text(tr("Open Regards"));
+            let _ = item.set_text(tr("Open Zenobox"));
         }
         if let Some(item) = self.quit_item.lock().expect("never poisoned").as_ref() {
-            let _ = item.set_text(tr("Quit Regards"));
+            let _ = item.set_text(tr("Quit Zenobox"));
         }
         if let Some(item) = self.check.lock().expect("never poisoned").as_ref() {
             let _ = item.set_text(tr("Run in the background"));
@@ -153,7 +153,7 @@ impl Background {
         self.save(self.current())
     }
 
-    /// Closing the window leaves Regards in the tray.
+    /// Closing the window leaves Zenobox in the tray.
     pub(crate) fn on(&self) -> bool {
         self.on.load(Ordering::SeqCst)
     }
@@ -173,7 +173,7 @@ impl Background {
         self.set_start_at_login(app, on)
     }
 
-    /// Whether closing the window leaves Regards in the tray: saved, and the tray.
+    /// Whether closing the window leaves Zenobox in the tray: saved, and the tray.
     pub(crate) fn set_close_to_tray(&self, on: bool) -> Result<(), String> {
         self.save(Settings {
             background: on,
@@ -186,7 +186,7 @@ impl Background {
         Ok(())
     }
 
-    /// Whether Regards starts at login: saved, and the login item.
+    /// Whether Zenobox starts at login: saved, and the login item.
     pub(crate) fn set_start_at_login(&self, app: &AppHandle, on: bool) -> Result<(), String> {
         self.save(Settings {
             start_at_login: Some(on),
@@ -278,7 +278,7 @@ impl Background {
         }
     }
 
-    /// The window was closed into the tray. The first time, say that Regards
+    /// The window was closed into the tray. The first time, say that Zenobox
     /// keeps running, why, and where to quit it.
     pub(crate) fn hidden(&self, app: &AppHandle) {
         if self.told_tray.swap(true, Ordering::SeqCst) {
@@ -295,7 +295,7 @@ impl Background {
         let shown = app
             .notification()
             .builder()
-            .title(crate::lang::tr("Regards is still running"))
+            .title(crate::lang::tr("Zenobox is still running"))
             .body(crate::lang::tr(body))
             .show();
         if let Err(error) = shown {
@@ -339,12 +339,12 @@ pub(crate) fn set_language(app: AppHandle, background: State<'_, Background>, la
 }
 
 /// The tray icon and its menu; start at login in line with the setting; the
-/// window shown unless Regards started at login.
+/// window shown unless Zenobox started at login.
 pub(crate) fn setup(app: &App) -> tauri::Result<()> {
     let background = app.state::<Background>();
     let on = background.on();
     let tr = crate::lang::tr;
-    let open = MenuItem::with_id(app, "open", tr("Open Regards"), true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", tr("Open Zenobox"), true, None::<&str>)?;
     let check = CheckMenuItem::with_id(app, "background", tr("Run in the background"), true, on, None::<&str>)?;
     let notify = CheckMenuItem::with_id(
         app,
@@ -354,7 +354,7 @@ pub(crate) fn setup(app: &App) -> tauri::Result<()> {
         background.notifications(),
         None::<&str>,
     )?;
-    let quit = MenuItem::with_id(app, "quit", tr("Quit Regards"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", tr("Quit Zenobox"), true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[&open, &check, &notify, &PredefinedMenuItem::separator(app)?, &quit],
@@ -365,7 +365,7 @@ pub(crate) fn setup(app: &App) -> tauri::Result<()> {
     *background.quit_item.lock().expect("never poisoned") = Some(quit.clone());
 
     let mut tray = TrayIconBuilder::with_id("main")
-        .tooltip("Regards")
+        .tooltip("Zenobox")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id.as_ref() {
@@ -424,7 +424,7 @@ pub(crate) const WINDOW_STATE: StateFlags = StateFlags::SIZE
     .union(StateFlags::MAXIMIZED);
 
 /// The window is put back as it was left when it is first shown, not when it
-/// is made: a maximised one would otherwise appear when Regards starts at login.
+/// is made: a maximised one would otherwise appear when Zenobox starts at login.
 static PLACED: AtomicBool = AtomicBool::new(false);
 
 /// Bring the window back (from the tray, or a second launch).
@@ -439,17 +439,17 @@ pub(crate) fn show(app: &AppHandle) {
     }
 }
 
-/// Set while "Quit Regards?" is asked, so quitting again does not ask twice.
+/// Set while "Quit Zenobox?" is asked, so quitting again does not ask twice.
 static ASKING: AtomicBool = AtomicBool::new(false);
 
-/// Quit Regards fully (the tray, ⌄ Quit): its daemon stops with it, and with
+/// Quit Zenobox fully (the tray, ⌄ Quit): its daemon stops with it, and with
 /// it scheduled work. When some waits for it, ask first.
 pub(crate) fn quit(app: &AppHandle) {
     ask_then(app, |app| app.exit(0));
 }
 
 /// Close the main window outside background mode, asking first as [`quit`]
-/// does: Regards quits once its last window has closed.
+/// does: Zenobox quits once its last window has closed.
 pub(crate) fn close_main(app: &AppHandle) {
     ask_then(app, |app| {
         if let Some(window) = app.get_webview_window("main") {
@@ -473,7 +473,7 @@ fn ask_then(app: &AppHandle, then: impl FnOnce(&AppHandle) + Send + 'static) {
         let mut dialog = app
             .dialog()
             .message(text)
-            .title(crate::lang::tr("Quit Regards?"))
+            .title(crate::lang::tr("Quit Zenobox?"))
             .kind(MessageDialogKind::Warning)
             .buttons(MessageDialogButtons::OkCancelCustom(
                 crate::lang::tr("Quit").into(),
@@ -496,7 +496,7 @@ fn ask_then(app: &AppHandle, then: impl FnOnce(&AppHandle) + Send + 'static) {
 }
 
 /// What waits for the daemon; nothing if it does not answer in time, which
-/// must not keep Regards from quitting.
+/// must not keep Zenobox from quitting.
 async fn waiting(app: &AppHandle) -> DaemonWaitingResult {
     let ask = async {
         let mut client = app.state::<crate::Bridge>().connect().await.ok()?.client;
@@ -529,9 +529,9 @@ fn waiting_text(waiting: DaemonWaitingResult) -> Option<String> {
         [rest @ .., last] => crate::lang::tr_with("{first} and {last}", &[("first", &rest.join(", ")), ("last", last)]),
     };
     let sentence = if one_thing {
-        "{list} is waiting. Regards sends messages and brings mail back only while it runs: after you quit, they wait until you open it again."
+        "{list} is waiting. Zenobox sends messages and brings mail back only while it runs: after you quit, they wait until you open it again."
     } else {
-        "{list} are waiting. Regards sends messages and brings mail back only while it runs: after you quit, they wait until you open it again."
+        "{list} are waiting. Zenobox sends messages and brings mail back only while it runs: after you quit, they wait until you open it again."
     };
     Some(crate::lang::tr_with(sentence, &[("list", &list)]))
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** Line icons drawn for Regards on a 24-unit grid, stroked in the current text colour. */
+/** Line icons drawn for Zenobox on a 24-unit grid, stroked in the current text colour. */
 const PATHS = {
   inbox: (
     <>

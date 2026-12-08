@@ -59,11 +59,11 @@ fn fill(text: &str, values: &[(&str, &str)]) -> String {
 /// before :.
 const FR: &[(&str, &str)] = &[
     // The tray.
-    ("Open Regards", "Ouvrir Regards"),
+    ("Open Zenobox", "Ouvrir Zenobox"),
     ("Run in the background", "Tourner en arrière-plan"),
     ("Show notifications", "Afficher les notifications"),
-    ("Quit Regards", "Quitter Regards"),
-    ("Regards is still running", "Regards tourne toujours"),
+    ("Quit Zenobox", "Quitter Zenobox"),
+    ("Zenobox is still running", "Zenobox tourne toujours"),
     (
         "It stays in the tray so snoozed mail comes back and scheduled messages go. Quit it from the tray icon.",
         "Il reste dans la zone de notification pour que les messages reportés reviennent et que les envois programmés partent. Quittez-le depuis son icône.",
@@ -75,7 +75,7 @@ const FR: &[(&str, &str)] = &[
     // The app menu (macOS): the Edit menu's plain paste.
     ("Paste and Match Style", "Coller et adapter le style"),
     // Quitting with work waiting.
-    ("Quit Regards?", "Quitter Regards\u{202f}?"),
+    ("Quit Zenobox?", "Quitter Zenobox\u{202f}?"),
     ("Quit", "Quitter"),
     ("Keep running", "Continuer"),
     ("1 message to send", "{count} message à envoyer"),
@@ -85,12 +85,12 @@ const FR: &[(&str, &str)] = &[
     ("1 reminder", "{count} rappel"),
     ("{count} reminders", "{count} rappels"),
     (
-        "{list} is waiting. Regards sends messages and brings mail back only while it runs: after you quit, they wait until you open it again.",
-        "{list} attend. Regards n’envoie les messages et ne ramène le courrier que pendant qu’il tourne\u{a0}: après l’avoir quitté, ils attendent sa réouverture.",
+        "{list} is waiting. Zenobox sends messages and brings mail back only while it runs: after you quit, they wait until you open it again.",
+        "{list} attend. Zenobox n’envoie les messages et ne ramène le courrier que pendant qu’il tourne\u{a0}: après l’avoir quitté, ils attendent sa réouverture.",
     ),
     (
-        "{list} are waiting. Regards sends messages and brings mail back only while it runs: after you quit, they wait until you open it again.",
-        "{list} attendent. Regards n’envoie les messages et ne ramène le courrier que pendant qu’il tourne\u{a0}: après l’avoir quitté, ils attendent sa réouverture.",
+        "{list} are waiting. Zenobox sends messages and brings mail back only while it runs: after you quit, they wait until you open it again.",
+        "{list} attendent. Zenobox n’envoie les messages et ne ramène le courrier que pendant qu’il tourne\u{a0}: après l’avoir quitté, ils attendent sa réouverture.",
     ),
     ("{first} and {last}", "{first} et {last}"),
     // Notifications.
@@ -150,7 +150,7 @@ const FR: &[(&str, &str)] = &[
     ("{one} and {two}", "{one} et {two}"),
     ("{one} and {count} others", "{one} et {count} autres"),
     // Updates.
-    ("Regards {version} is available", "Regards {version} est disponible"),
+    ("Zenobox {version} is available", "Zenobox {version} est disponible"),
     (
         "Open Settings › About to download it.",
         "Ouvrez Paramètres › À propos pour la télécharger.",
@@ -171,8 +171,8 @@ mod tests {
 
     #[test]
     fn english_stays_and_french_is_found() {
-        assert_eq!(translate("Open Regards", false), "Open Regards");
-        assert_eq!(translate("Open Regards", true), "Ouvrir Regards");
+        assert_eq!(translate("Open Zenobox", false), "Open Zenobox");
+        assert_eq!(translate("Open Zenobox", true), "Ouvrir Zenobox");
         assert_eq!(translate("Something new", true), "Something new");
     }
 

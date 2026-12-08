@@ -17,7 +17,7 @@ export interface SidebarPrefs {
   account: string | null;
 }
 
-const KEY = "regards.sidebar";
+const KEY = "zenobox.sidebar";
 const RECENTS = 5;
 const EMPTY: SidebarPrefs = { starred: [], recents: [], hidden: [], order: [], folded: [], account: null };
 

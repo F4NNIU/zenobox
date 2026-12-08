@@ -4,7 +4,7 @@
   },
   "bundle": {
     "externalBin": [
-      "binaries/regards"
+      "binaries/zenobox"
     ],
     "targets": [
       "nsis",

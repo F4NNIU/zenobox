@@ -1,4 +1,4 @@
-/* Regards desktop. Colours are tokens on :root; dark mode redefines them. */
+/* Zenobox desktop. Colours are tokens on :root; dark mode redefines them. */
 
 :root {
   --accent: #1d7a61;
@@ -3549,12 +3549,12 @@ button.list-title:hover {
 }
 
 /* Matches in a text message; an HTML one marks its own, the same way (mail_frame.rs). */
-::highlight(regards-find) {
+::highlight(zenobox-find) {
   background-color: #ffe066;
   color: inherit;
 }
 
-::highlight(regards-find-now) {
+::highlight(zenobox-find-now) {
   background-color: #ff9632;
   color: #000;
 }
@@ -8750,7 +8750,7 @@ button.sender-row:hover:not(:disabled) {
   margin-top: 0;
 }
 
-/* Accounts: an account's options in Regards. */
+/* Accounts: an account's options in Zenobox. */
 .account-options {
   display: grid;
   gap: 12px;

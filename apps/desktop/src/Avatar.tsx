@@ -30,7 +30,7 @@ export function hue(person: Person | null): number {
   return (hash >>> 0) % HUES;
 }
 
-/** A coloured circle with initials, optionally ringed; Regards does not fetch pictures of people. */
+/** A coloured circle with initials, optionally ringed; Zenobox does not fetch pictures of people. */
 export function Avatar({
   person,
   size = "md",

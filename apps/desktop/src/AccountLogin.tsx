@@ -116,7 +116,7 @@ function LoginForm({
           autoFocus={!servers}
         />
         {!servers && (
-          <span className="muted small">{t("For an app password, paste the one the provider made for Regards.")}</span>
+          <span className="muted small">{t("For an app password, paste the one the provider made for Zenobox.")}</span>
         )}
       </label>
       {servers && (

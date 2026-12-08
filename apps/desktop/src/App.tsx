@@ -825,7 +825,7 @@ export function App() {
       const who = from?.name || from?.address || "this sender";
       void confirm({
         title: t("Unsubscribe from {who}?", { who }),
-        body: t("Regards asks them to stop sending to you: in one click where they take it, otherwise by an email (which you can undo) or on their own page."),
+        body: t("Zenobox asks them to stop sending to you: in one click where they take it, otherwise by an email (which you can undo) or on their own page."),
         confirm: t("Unsubscribe"),
       })
         .then(async (ok) => {
@@ -958,8 +958,8 @@ export function App() {
     changeView(inbox ? { kind: "mailbox", mailboxId: inbox.id, accountId } : INBOX);
   };
 
-  // A regards:// link (agents give them, so the person can see what they found or did),
-  // or a mailto: one once Regards is the mail app. Any web page can open a link, so it
+  // A zenobox:// link (agents give them, so the person can see what they found or did),
+  // or a mailto: one once Zenobox is the mail app. Any web page can open a link, so it
   // only ever opens a view, or a new message to look over: nothing is sent.
   const openLink = (link: OpenLink) => {
     setOverlay(false);
@@ -1019,7 +1019,7 @@ export function App() {
     const stop = onOpenLink((link) => linkTo.current(link));
     return () => void stop.then((unlisten) => unlisten()).catch(() => {});
   }, []);
-  // The link Regards was started with: once its accounts are known.
+  // The link Zenobox was started with: once its accounts are known.
   const tookLink = useRef(false);
   const mailReady = mail.state === "ready";
   useEffect(() => {
@@ -1576,16 +1576,16 @@ export function App() {
   const appMenu = (anchor: Anchor) =>
     setMenu({
       anchor,
-      label: t("Regards"),
+      label: t("Zenobox"),
       entries: [
-        { label: t("About Regards"), onSelect: () => setSettings("support") },
+        { label: t("About Zenobox"), onSelect: () => setSettings("support") },
         "separator",
         { label: t("Settings…"), hint: commandHint("settings"), onSelect: () => setSettings("accounts") },
         { label: t("Accounts…"), onSelect: () => setSettings("accounts") },
         { label: t("Add an account…"), icon: "plus", onSelect: () => setAddingAccount(true) },
         { label: t("Keyboard shortcuts"), hint: commandHint("help"), onSelect: () => setHelp(true) },
         "separator",
-        { label: t("Quit Regards"), hint: commandHint("quit"), onSelect: quit },
+        { label: t("Quit Zenobox"), hint: commandHint("quit"), onSelect: quit },
       ],
     });
 
@@ -2465,7 +2465,7 @@ export function App() {
           {updates.status?.available && composer?.mode !== "full" && (
             <button type="button" className="aside-bubble update" onClick={() => setSettings("support")}>
               <Icon name="refresh" size={15} />
-              {t("Regards {version} is available", { version: updates.status.available.version })}
+              {t("Zenobox {version} is available", { version: updates.status.available.version })}
             </button>
           )}
           {signedOut.length > 0 && composer?.mode !== "full" && (

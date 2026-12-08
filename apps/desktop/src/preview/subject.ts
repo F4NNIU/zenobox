@@ -1,5 +1,5 @@
 // The daemon cleans a reply's and a forward's subject (`reply_subject` and
-// `forward_subject` in `regards-core`). The preview says the same, so what it
+// `forward_subject` in `zenobox-core`). The preview says the same, so what it
 // shows is what the app sends.
 
 /** What a subject's prefix stands for. */

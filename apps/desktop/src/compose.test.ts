@@ -70,7 +70,7 @@ describe("template placeholders", () => {
 });
 
 describe("formatted signatures", () => {
-  const formatted = `<p><strong>Ada</strong> <span data-colour="#1565c0">Engines Ltd</span></p><p><img src="data:image/png;base64,AA" data-cid="logo@regards"></p>`;
+  const formatted = `<p><strong>Ada</strong> <span data-colour="#1565c0">Engines Ltd</span></p><p><img src="data:image/png;base64,AA" data-cid="logo@zenobox"></p>`;
 
   it("take a plain one's place, found by its words whatever the formatting", () => {
     const fresh = `<p></p>${textSignature("Ada Engines Ltd")}`;

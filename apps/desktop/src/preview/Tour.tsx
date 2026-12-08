@@ -5,8 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { STOPS, type Stop, TOUR } from "./stops";
 import "./tour.css";
 
-const PREFS_KEY = "regards.prefs";
-const OPEN_KEY = "regards.tour.open";
+const PREFS_KEY = "zenobox.prefs";
+const OPEN_KEY = "zenobox.tour.open";
 
 /** Defaults for every stop: no update question, the default layout. */
 const DEFAULTS: Record<string, string> = { updates: "off", fresh: "1" };

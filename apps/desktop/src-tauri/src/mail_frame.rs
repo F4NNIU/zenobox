@@ -1,4 +1,4 @@
-//! The `regards-mail` URL scheme: serves a message's sanitised HTML to the
+//! The `zenobox-mail` URL scheme: serves a message's sanitised HTML to the
 //! sandboxed iframe of the reading pane (ADR-0006 §4).
 //!
 //! Layers, from the daemon outwards: `ammonia` sanitising and image blocking
@@ -8,9 +8,9 @@
 //! WebView, which allows scripts but no same-origin access, forms, popups or
 //! navigation.
 //!
-//! URLs look like `regards-mail://localhost/message/123?remote=0`. On Windows
+//! URLs look like `zenobox-mail://localhost/message/123?remote=0`. On Windows
 //! the WebView knows no schemes of ours, so the page is really at
-//! `http://regards-mail.localhost/…`; requests still reach us in the first
+//! `http://zenobox-mail.localhost/…`; requests still reach us in the first
 //! form, and [`page_origin`] turns it back for the links we write.
 //!
 //! The frame cannot leave the app, so the daemon points web links back here:
@@ -26,7 +26,7 @@ use std::sync::LazyLock;
 use tauri::http::{Request, Response, StatusCode};
 use tauri::{Manager, UriSchemeContext, UriSchemeResponder, Url, Wry};
 
-pub(crate) const SCHEME: &str = "regards-mail";
+pub(crate) const SCHEME: &str = "zenobox-mail";
 
 /// Only the main window's reading pane, and a conversation's own window
 /// (`thread-<id>`), may load messages; not a message being written.
@@ -227,10 +227,10 @@ if(/^(SCRIPT|STYLE|NOSCRIPT)$/.test(n.parentNode.nodeName))continue;const t=n.da
 for(let i=t.indexOf(q);i!==-1&&hits.length<1000;i=t.indexOf(q,i+q.length)){const r=document.createRange();\
 r.setStart(n,i);r.setEnd(n,i+q.length);hits.push(r);}}};\
 const mark=()=>{if(hl){if(!css){css=document.createElement('style');\
-css.textContent='::highlight(regards-find){background:#ffe066;color:inherit}::highlight(regards-find-now){background:#ff9632;color:#000}';\
+css.textContent='::highlight(zenobox-find){background:#ffe066;color:inherit}::highlight(zenobox-find-now){background:#ff9632;color:#000}';\
 (document.head||document.documentElement).append(css);}\
-CSS.highlights.set('regards-find',new Highlight(...hits));\
-CSS.highlights.set('regards-find-now',hits[at]?new Highlight(hits[at]):new Highlight());}\
+CSS.highlights.set('zenobox-find',new Highlight(...hits));\
+CSS.highlights.set('zenobox-find-now',hits[at]?new Highlight(hits[at]):new Highlight());}\
 else{const s=getSelection();s.removeAllRanges();if(hits[at])s.addRange(hits[at]);}};\
 addEventListener('message',e=>{if(e.source!==parent)return;const f=e.data&&e.data.regardsMailFind;\
 if(!f||typeof f.query!=='string')return;const q=f.query.toLowerCase();\
@@ -355,19 +355,19 @@ mod tests {
 
     #[test]
     fn urls_from_every_platform_are_understood() {
-        assert_eq!(message("regards-mail://localhost/message/42"), Some((42, false)));
+        assert_eq!(message("zenobox-mail://localhost/message/42"), Some((42, false)));
         assert_eq!(
-            message("http://regards-mail.localhost/message/42?remote=1"),
+            message("http://zenobox-mail.localhost/message/42?remote=1"),
             Some((42, true))
         );
         assert_eq!(
-            message("http://regards-mail.localhost/message%2F7%3Fremote%3D1"),
+            message("http://zenobox-mail.localhost/message%2F7%3Fremote%3D1"),
             Some((7, true))
         );
-        assert_eq!(message("regards-mail://localhost/other/42"), None);
-        assert_eq!(message("regards-mail://localhost/message/abc"), None);
+        assert_eq!(message("zenobox-mail://localhost/other/42"), None);
+        assert_eq!(message("zenobox-mail://localhost/message/abc"), None);
         assert_eq!(
-            message("regards-mail://localhost/message/42?remote=10"),
+            message("zenobox-mail://localhost/message/42?remote=10"),
             Some((42, false))
         );
     }
@@ -376,45 +376,45 @@ mod tests {
     fn links_point_back_at_the_host_they_were_served_from() {
         // Where the WebView loads our scheme as it is.
         assert_eq!(
-            page_origin("regards-mail", "localhost", false),
-            "regards-mail://localhost"
+            page_origin("zenobox-mail", "localhost", false),
+            "zenobox-mail://localhost"
         );
-        // Windows: the request says `regards-mail://localhost`, the page is elsewhere.
+        // Windows: the request says `zenobox-mail://localhost`, the page is elsewhere.
         assert_eq!(
-            page_origin("regards-mail", "localhost", true),
-            "http://regards-mail.localhost"
+            page_origin("zenobox-mail", "localhost", true),
+            "http://zenobox-mail.localhost"
         );
         assert_eq!(
-            page_origin("http", "regards-mail.localhost", true),
-            "http://regards-mail.localhost"
+            page_origin("http", "zenobox-mail.localhost", true),
+            "http://zenobox-mail.localhost"
         );
         let expected = if cfg!(any(windows, target_os = "android")) {
-            "http://regards-mail.localhost"
+            "http://zenobox-mail.localhost"
         } else {
-            "regards-mail://localhost"
+            "zenobox-mail://localhost"
         };
         assert_eq!(
-            origin(&request("regards-mail://localhost/message/42")).as_deref(),
+            origin(&request("zenobox-mail://localhost/message/42")).as_deref(),
             Some(expected)
         );
     }
 
     #[test]
     fn only_our_own_links_to_web_pages_are_opened() {
-        let link = "regards-mail://localhost/open?t=k&url=https%3A%2F%2Fexample.test%2Fa%3Fb%3D1%26c%3Dd";
+        let link = "zenobox-mail://localhost/open?t=k&url=https%3A%2F%2Fexample.test%2Fa%3Fb%3D1%26c%3Dd";
         assert_eq!(opened(link).as_deref(), Some("https://example.test/a?b=1&c=d"));
         assert_eq!(
-            opened("http://regards-mail.localhost/open?t=k&url=http%3A%2F%2Fx.test%2F").as_deref(),
+            opened("http://zenobox-mail.localhost/open?t=k&url=http%3A%2F%2Fx.test%2F").as_deref(),
             Some("http://x.test/")
         );
         // Without the token, or with another one: a message made this up.
-        assert_eq!(opened("regards-mail://localhost/open?url=https%3A%2F%2Fx.test"), None);
+        assert_eq!(opened("zenobox-mail://localhost/open?url=https%3A%2F%2Fx.test"), None);
         assert_eq!(
-            opened("regards-mail://localhost/open?t=j&url=https%3A%2F%2Fx.test"),
+            opened("zenobox-mail://localhost/open?t=j&url=https%3A%2F%2Fx.test"),
             None
         );
         assert_eq!(
-            opened("regards-mail://localhost/open?t=kk&url=https%3A%2F%2Fx.test"),
+            opened("zenobox-mail://localhost/open?t=kk&url=https%3A%2F%2Fx.test"),
             None
         );
         // Only web pages.
@@ -424,12 +424,12 @@ mod tests {
             "mailto%3Aa%40b.test",
             "x",
         ] {
-            assert_eq!(opened(&format!("regards-mail://localhost/open?t=k&url={target}")), None);
+            assert_eq!(opened(&format!("zenobox-mail://localhost/open?t=k&url={target}")), None);
         }
         // Without randomness there are no links to open.
         assert_eq!(
             route(
-                &request("regards-mail://localhost/open?t=k&url=https%3A%2F%2Fx.test"),
+                &request("zenobox-mail://localhost/open?t=k&url=https%3A%2F%2Fx.test"),
                 None
             ),
             None
@@ -451,9 +451,9 @@ mod tests {
         assert!(strict.contains("frame-src 'none';"));
         assert!(csp(true, None, None).contains("img-src data: https: http:;"));
         // The link frame may load our opener and nothing else.
-        let framed = csp(false, Some("http://regards-mail.localhost/open"), None);
+        let framed = csp(false, Some("http://zenobox-mail.localhost/open"), None);
         assert!(
-            framed.contains("frame-src http://regards-mail.localhost/open;"),
+            framed.contains("frame-src http://zenobox-mail.localhost/open;"),
             "{framed}"
         );
     }
@@ -461,9 +461,9 @@ mod tests {
     #[test]
     fn the_dark_theme_gets_a_darkened_page_when_asked() {
         let dark = |uri: &str| matches!(route(&request(uri), Some("k")), Some(Route::Message { dark: true, .. }));
-        assert!(dark("http://regards-mail.localhost/message/42?remote=0&dark=1"));
-        assert!(dark("regards-mail://localhost/message%2F42%3Fdark%3D1"));
-        assert!(!dark("regards-mail://localhost/message/42?remote=1"));
+        assert!(dark("http://zenobox-mail.localhost/message/42?remote=0&dark=1"));
+        assert!(dark("zenobox-mail://localhost/message%2F42%3Fdark%3D1"));
+        assert!(!dark("zenobox-mail://localhost/message/42?remote=1"));
         let page = darkened(
             "<html><head><style>a{}</style></head><body>Hi</body></html>".into(),
             true,
