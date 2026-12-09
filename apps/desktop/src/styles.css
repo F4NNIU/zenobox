@@ -9315,7 +9315,7 @@ button.sender-row:hover:not(:disabled) {
 }
 
 .launch .mark {
-  filter: drop-shadow(0 14px 24px rgb(16 26 21 / 0.28)) drop-shadow(0 2px 5px rgb(16 26 21 / 0.12));
+  filter: drop-shadow(0 14px 24px rgb(3 8 15 / 0.42)) drop-shadow(0 2px 5px rgb(3 8 15 / 0.2));
 }
 
 .launch-name {
@@ -9331,7 +9331,7 @@ button.sender-row:hover:not(:disabled) {
 }
 
 .about-head .mark {
-  filter: drop-shadow(0 8px 16px rgb(16 26 21 / 0.22));
+  filter: drop-shadow(0 8px 16px rgb(3 8 15 / 0.32));
 }
 
 @media (prefers-reduced-motion: reduce) {
