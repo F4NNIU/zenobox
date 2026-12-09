@@ -2,12 +2,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import { t } from "./i18n";
 
 /**
- * The Zenobox mark, "Traced": an envelope drawn by one point, the agent,
- * which stops short of closing it (the last stroke is yours). The same
- * drawing as the app icon (src-tauri/icons/source); below 48 px, its small
- * cut, with a heavier line and a bigger point.
+ * The Zenobox mark, "Z-fold": an envelope drawn by one point, the agent,
+ * which stops short of closing it (the last stroke is yours). Its fold is
+ * a Z — the initial the envelope is folded into. The same drawing as the
+ * app icon (src-tauri/icons/source); below 48 px, its small cut, with a
+ * heavier line and a bigger point.
  *
- * - `draw`: it draws itself once, the flap first, then the point tracing
+ * - `draw`: it draws itself once, the fold first, then the point tracing
  *   the outline.
  * - `pulse`: the point then pulses, like something still at work.
  * - `label`: name it (it stands alone); without, it is decoration beside
@@ -40,8 +41,8 @@ export function AppMark({
 
   const point = (
     <>
-      {pulsing && <circle className="mark-ring" cx="0" cy="0" r={cut.point} fill="#5FD0AA" />}
-      <circle cx="0" cy="0" r={cut.point} fill="#FFFFFF" />
+      {pulsing && <circle className="mark-ring" cx="0" cy="0" r={cut.point} fill="#4E9BD8" />}
+      <circle cx="0" cy="0" r={cut.point} fill="#F2F8FF" />
     </>
   );
   return (
@@ -54,9 +55,10 @@ export function AppMark({
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
       <defs>
-        <linearGradient id={`${id}-tile`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#2E3236" />
-          <stop offset="1" stopColor="#16181B" />
+        <linearGradient id={`${id}-tile`} x1="0" y1="0" x2="0.35" y2="1">
+          <stop offset="0" stopColor="#1B3B5E" />
+          <stop offset="0.55" stopColor="#122941" />
+          <stop offset="1" stopColor="#081421" />
         </linearGradient>
         <linearGradient id={`${id}-sheen`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.1" />
@@ -68,13 +70,13 @@ export function AppMark({
       </defs>
       <path d={TILE} fill={`url(#${id}-tile)`} />
       <path d={TILE} fill={`url(#${id}-sheen)`} />
-      <path d={TILE} fill="none" stroke="#FFFFFF" strokeOpacity="0.08" strokeWidth="8" clipPath={`url(#${id}-clip)`} />
+      <path d={TILE} fill="none" stroke="#9FD2FF" strokeOpacity="0.14" strokeWidth="8" clipPath={`url(#${id}-clip)`} />
       <path
         className="mark-flap"
         d={cut.flap}
         pathLength={100}
         fill="none"
-        stroke="#5FD0AA"
+        stroke="#8ACBFF"
         strokeWidth={cut.line}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -84,12 +86,12 @@ export function AppMark({
         d={cut.outline}
         pathLength={100}
         fill="none"
-        stroke="#5FD0AA"
+        stroke="#3E7FAF"
         strokeWidth={cut.line}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      {cut.halo > 0 && !pulsing && <circle cx={cut.end[0]} cy={cut.end[1]} r={cut.halo} fill="#5FD0AA" fillOpacity="0.16" />}
+      {cut.halo > 0 && !pulsing && <circle cx={cut.end[0]} cy={cut.end[1]} r={cut.halo} fill="#4E9BD8" fillOpacity="0.20" />}
       {drawing ? (
         <g className="mark-point">
           {point}
@@ -154,23 +156,23 @@ interface Cut {
   halo: number;
 }
 
-/** On a 1024 grid: a 576 × 400 envelope, line 60, corners 76, point ⌀ 132. */
+/** On a 1024 grid: a 576 × 400 envelope, line 50, corners 76, point ⌀ 128. */
 const REGULAR: Cut = {
   outline: "M224 596 V388 A76 76 0 0 1 300 312 H724 A76 76 0 0 1 800 388 V636 A76 76 0 0 1 724 712 H444",
-  flap: "M262 350 L512 532 L762 350",
+  flap: "M292 372 H732 L292 600 H732",
   end: [444, 712],
-  line: 60,
-  point: 66,
+  line: 50,
+  point: 64,
   halo: 112,
 };
 
-/** For 48 px and less: line 100, corners 90, point ⌀ 208, a wider gap. */
+/** For 48 px and less: line 76, corners 90, point ⌀ 200, a wider gap. */
 const SMALL: Cut = {
   outline: "M196 612 V406 A90 90 0 0 1 286 316 H738 A90 90 0 0 1 828 406 V632 A90 90 0 0 1 738 722 H468",
-  flap: "M250 370 L512 548 L774 370",
+  flap: "M280 382 H744 L280 616 H744",
   end: [468, 722],
-  line: 100,
-  point: 104,
+  line: 76,
+  point: 100,
   halo: 0,
 };
 
