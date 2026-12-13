@@ -1301,8 +1301,7 @@ mod tests {
                 Ok(())
             })
             .await
-            .unwrap()
-            .value;
+            .unwrap();
     }
 
     #[tokio::test]
