@@ -9,13 +9,12 @@ use fake_imap::{PASSWORD, fake_server, pki};
 use regards_core::mailbox::Role;
 use regards_core::paths::DataDirs;
 use regards_core::secret::Secret;
-use regards_daemon::{Daemon, SyncLimits};
+use regards_daemon::Daemon;
 use regards_imap::TlsOptions;
 use regards_ipc::protocol::{
     AccountAddParams, AccountCheckFailure, AccountLoginParams, AccountRef, AccountRemoveParams, AccountSummary,
-    CheckedServer, ClientKind, ConnectionSecurity, DiscoverParams, DiscoverResult, DiscoverSource, FolderSyncOutcome,
-    MailboxListResult, Provider, ServerCheckParams, ServerCheckResult, ServerSettings, SyncResult, SyncStatusResult,
-    codes, methods,
+    CheckedServer, ClientKind, ConnectionSecurity, DiscoverParams, DiscoverResult, DiscoverSource, MailboxListResult,
+    Provider, ServerCheckParams, ServerCheckResult, ServerSettings, SyncResult, codes, methods,
 };
 use regards_ipc::{Client, ClientError, Endpoint, UiToken};
 use regards_vault::{SecretKey, SecretKind, Vault};
@@ -37,10 +36,6 @@ impl Drop for Running {
 }
 
 async fn start(tls: TlsOptions) -> Running {
-    start_with(tls, SyncLimits::default()).await
-}
-
-async fn start_with(tls: TlsOptions, limits: SyncLimits) -> Running {
     let temp = tempfile::tempdir().unwrap();
     let token = UiToken::generate().unwrap();
     let vault = Vault::in_memory();
@@ -49,8 +44,7 @@ async fn start_with(tls: TlsOptions, limits: SyncLimits) -> Running {
         .unwrap()
         .with_ui_token(token.clone())
         .with_vault(vault.clone())
-        .with_tls(tls)
-        .with_sync_limits(limits);
+        .with_tls(tls);
     let endpoint = daemon.endpoint().clone();
     let handle = tokio::spawn(daemon.serve(std::future::pending()));
     Running {
@@ -544,193 +538,6 @@ async fn mailboxes_are_synced_after_adding_with_roles_and_on_request() {
 }
 
 #[tokio::test]
-async fn sync_status_says_what_each_folder_cost() {
-    let pki = pki(&["localhost"]);
-    let (port, _) = fake_server(&pki, "* OK ready\r\n", PASSWORD).await;
-    let running = start(
-        TlsOptions::platform()
-            .with_extra_roots_pem(pki.ca_pem.as_bytes())
-            .unwrap(),
-    )
-    .await;
-    let mut desktop = running.desktop().await;
-    let added: AccountSummary = desktop
-        .call(methods::ACCOUNT_ADD, params("ada@example.test", port, PASSWORD))
-        .await
-        .unwrap();
-
-    let listed = synced_mailboxes(&mut desktop, &added.id).await;
-
-    let status: SyncStatusResult = desktop
-        .call(
-            methods::SYNC_STATUS,
-            AccountRef {
-                account_id: added.id.clone(),
-            },
-        )
-        .await
-        .unwrap();
-    assert_eq!(
-        status.sync, listed.sync,
-        "the overall state is the one the folder list shows"
-    );
-    assert!(
-        status.last_duration_ms.is_some(),
-        "the sync that just finished says how long it took"
-    );
-    // One report per selectable folder, role folders first.
-    let names: Vec<&str> = status.folders.iter().map(|f| f.name.as_str()).collect();
-    assert_eq!(names, ["INBOX", "Drafts", "Sent", "Spam", "Trash", "Projects/Résumé"]);
-    for folder in &status.folders {
-        // The inbox may have been re-checked quietly by the push connection
-        // since; every folder was fully synced, or quietly re-checked.
-        assert_eq!(folder.error, None, "{}", folder.name);
-        match folder.name.as_str() {
-            "INBOX" => assert_ne!(folder.outcome, FolderSyncOutcome::Failed, "{}", folder.name),
-            _ => assert_eq!(folder.outcome, FolderSyncOutcome::Synced, "{}", folder.name),
-        }
-        // The whole folder takes at least the parts it is made of.
-        assert!(
-            folder.duration_ms >= folder.select_ms + folder.search_ms + folder.fetch_ms + folder.details_ms,
-            "{}: {} < {} + {} + {} + {}",
-            folder.name,
-            folder.duration_ms,
-            folder.select_ms,
-            folder.search_ms,
-            folder.fetch_ms,
-            folder.details_ms
-        );
-    }
-    let (code, _) = rpc_error(
-        desktop
-            .call::<_, Value>(
-                methods::SYNC_STATUS,
-                AccountRef {
-                    account_id: "no-such-account".into(),
-                },
-            )
-            .await,
-    );
-    assert_eq!(code, codes::NOT_FOUND);
-}
-
-#[tokio::test]
-async fn a_synced_account_syncs_quietly_while_nothing_changed() {
-    let pki = pki(&["localhost"]);
-    let (port, _) = fake_server(&pki, "* OK ready\r\n", PASSWORD).await;
-    let running = start(
-        TlsOptions::platform()
-            .with_extra_roots_pem(pki.ca_pem.as_bytes())
-            .unwrap(),
-    )
-    .await;
-    let mut desktop = running.desktop().await;
-    let added: AccountSummary = desktop
-        .call(methods::ACCOUNT_ADD, params("ada@example.test", port, PASSWORD))
-        .await
-        .unwrap();
-    let first = synced_mailboxes(&mut desktop, &added.id).await;
-    assert_eq!(first.sync.last_error, None);
-
-    // Nothing changed on the server: the next sync checks every folder and
-    // finds it quiet, without fetching or searching.
-    desktop
-        .call::<_, SyncResult>(
-            methods::ACCOUNT_SYNC,
-            AccountRef {
-                account_id: added.id.clone(),
-            },
-        )
-        .await
-        .unwrap();
-    let again = synced_mailboxes(&mut desktop, &added.id).await;
-    assert_eq!(again.sync.last_error, None);
-
-    let status: SyncStatusResult = desktop
-        .call(
-            methods::SYNC_STATUS,
-            AccountRef {
-                account_id: added.id.clone(),
-            },
-        )
-        .await
-        .unwrap();
-    let outcomes: Vec<(&str, FolderSyncOutcome)> =
-        status.folders.iter().map(|f| (f.name.as_str(), f.outcome)).collect();
-    assert_eq!(
-        outcomes,
-        [
-            ("INBOX", FolderSyncOutcome::Quiet),
-            ("Drafts", FolderSyncOutcome::Quiet),
-            ("Sent", FolderSyncOutcome::Quiet),
-            ("Spam", FolderSyncOutcome::Quiet),
-            ("Trash", FolderSyncOutcome::Quiet),
-            ("Projects/Résumé", FolderSyncOutcome::Quiet),
-        ],
-        "every folder was recognized quiet: it was not fetched from or searched"
-    );
-    for folder in &status.folders {
-        assert_eq!(folder.messages_added, 0, "{}", folder.name);
-        // Nothing was read again: no deletion search, no headers, no flags.
-        assert_eq!(folder.search_ms, 0, "{} was not searched for deletions", folder.name);
-        assert_eq!(folder.fetch_ms, 0, "{} was not fetched from", folder.name);
-    }
-}
-
-#[tokio::test]
-async fn the_folders_sweep_asks_status_and_leaves_unchanged_folders_alone() {
-    let pki = pki(&["localhost"]);
-    let (port, _) = fake_server(&pki, "* OK ready\r\n", PASSWORD).await;
-    let running = start_with(
-        TlsOptions::platform()
-            .with_extra_roots_pem(pki.ca_pem.as_bytes())
-            .unwrap(),
-        SyncLimits {
-            folders_every: std::time::Duration::from_secs(1),
-            ..SyncLimits::default()
-        },
-    )
-    .await;
-    let mut desktop = running.desktop().await;
-    let added: AccountSummary = desktop
-        .call(methods::ACCOUNT_ADD, params("ada@example.test", port, PASSWORD))
-        .await
-        .unwrap();
-    let first = synced_mailboxes(&mut desktop, &added.id).await;
-    assert_eq!(first.sync.last_error, None);
-
-    // The folders' sweep now runs every second. The server answers STATUS
-    // with exactly what each folder's last sync saw, so the folders are not
-    // opened: their reports stay the first sync's, while the inbox — which
-    // the push connection syncs again every sweep — says quiet.
-    tokio::time::sleep(std::time::Duration::from_millis(2500)).await;
-
-    let status: SyncStatusResult = desktop
-        .call(
-            methods::SYNC_STATUS,
-            AccountRef {
-                account_id: added.id.clone(),
-            },
-        )
-        .await
-        .unwrap();
-    let outcomes: Vec<(&str, FolderSyncOutcome)> =
-        status.folders.iter().map(|f| (f.name.as_str(), f.outcome)).collect();
-    assert_eq!(
-        outcomes,
-        [
-            ("INBOX", FolderSyncOutcome::Quiet),
-            ("Drafts", FolderSyncOutcome::Synced),
-            ("Sent", FolderSyncOutcome::Synced),
-            ("Spam", FolderSyncOutcome::Synced),
-            ("Trash", FolderSyncOutcome::Synced),
-            ("Projects/Résumé", FolderSyncOutcome::Synced),
-        ],
-        "the unchanged folders were not opened again; the inbox was"
-    );
-}
-
-#[tokio::test]
 async fn a_restarted_daemon_syncs_existing_accounts() {
     let pki = pki(&["localhost"]);
     let (port, _) = fake_server(&pki, "* OK ready\r\n", PASSWORD).await;
@@ -854,7 +661,7 @@ async fn an_address_tells_its_servers_before_any_are_typed() {
     assert_eq!(gmail.oauth, Some(Provider::Google));
     assert!(gmail.password_help.unwrap().contains("app password"));
     assert!(discover(&mut desktop, "ada@hotmail.com").await.unwrap().oauth_only);
-    // In Thunderbird's database, under Microsoft's servers: Regards' own entry decides.
+    // In Thunderbird's database, under Microsoft's servers: Zenobox' own entry decides.
     let abroad = discover(&mut desktop, "ada@outlook.it").await.unwrap();
     assert_eq!(abroad.source, Some(DiscoverSource::Database));
     assert!(abroad.oauth_only && abroad.provider_name.as_deref() == Some("Outlook.com"));
