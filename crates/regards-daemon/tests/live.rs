@@ -1,5 +1,5 @@
 //! Sync against a real IMAP server (Dovecot in Docker; see spikes/imap-trial).
-//! Opt-in: `REGARDS_TEST_IMAP=localhost:31993 REGARDS_TEST_IMAP_CA=ca.pem \
+//! Opt-in: `ZENOBOX_TEST_IMAP=localhost:31993 ZENOBOX_TEST_IMAP_CA=ca.pem \
 //! cargo test -p regards-daemon --test live -- --ignored`
 
 use regards_core::attachment::{Preview, Risk};
@@ -51,9 +51,9 @@ struct Live {
 }
 
 fn live() -> Live {
-    let address = std::env::var("REGARDS_TEST_IMAP").expect("REGARDS_TEST_IMAP=host:port");
+    let address = std::env::var("ZENOBOX_TEST_IMAP").expect("ZENOBOX_TEST_IMAP=host:port");
     let (host, port) = address.rsplit_once(':').unwrap();
-    let ca = std::fs::read(std::env::var("REGARDS_TEST_IMAP_CA").expect("REGARDS_TEST_IMAP_CA=ca.pem")).unwrap();
+    let ca = std::fs::read(std::env::var("ZENOBOX_TEST_IMAP_CA").expect("ZENOBOX_TEST_IMAP_CA=ca.pem")).unwrap();
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
@@ -69,7 +69,7 @@ fn live() -> Live {
             "sync-{nanos}-{}",
             NEXT_USER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ),
-        password: Secret::new(std::env::var("REGARDS_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into())),
+        password: Secret::new(std::env::var("ZENOBOX_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into())),
     }
 }
 
@@ -123,7 +123,7 @@ async fn messages(desktop: &mut Client, mailbox_id: i64) -> MessageListResult {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_sync_follows_new_flagged_expunged_and_reset_mailboxes() {
     let live = live();
 
@@ -335,7 +335,7 @@ async fn live_sync_follows_new_flagged_expunged_and_reset_mailboxes() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_message_bodies_download_once_and_stay_unread() {
     let live = live();
     let vault = Vault::in_memory();
@@ -592,7 +592,7 @@ async fn server_flags_become(seed: &mut Session, check: impl Fn(&[regards_imap::
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_flag_actions_apply_at_once_and_reach_the_server() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -652,7 +652,7 @@ async fn live_flag_actions_apply_at_once_and_reach_the_server() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_a_whole_folder_is_marked_read_at_once_and_can_be_undone() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -705,7 +705,7 @@ async fn live_a_whole_folder_is_marked_read_at_once_and_can_be_undone() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_an_accounts_mail_can_be_fetched_again_and_its_pins_stay() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -783,7 +783,7 @@ async fn server_count_becomes(seed: &mut Session, mailbox: &[u8], count: usize) 
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_archive_trash_and_undo_move_at_once_and_on_the_server() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -882,7 +882,7 @@ fn reply(n: u32, subject: &str, from: &str, parents: &[u32]) -> Vec<u8> {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_conversations_span_folders() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -961,7 +961,7 @@ async fn live_conversations_span_folders() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_messages_in_trash_can_be_deleted_for_good() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -1019,7 +1019,7 @@ async fn live_messages_in_trash_can_be_deleted_for_good() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_older_mail_is_fetched_in_the_background() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -1095,7 +1095,7 @@ async fn inbox_reaches(desktop: &mut Client, inbox: i64, count: usize) {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_a_burst_of_new_mail_all_arrives_by_push_and_is_told_once() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -1131,7 +1131,7 @@ async fn live_a_burst_of_new_mail_all_arrives_by_push_and_is_told_once() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_mail_filed_in_other_folders_shows_while_push_waits_on_the_inbox() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -1182,7 +1182,7 @@ async fn live_mail_filed_in_other_folders_shows_while_push_waits_on_the_inbox() 
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_unsubscribing_writes_to_the_list_or_opens_its_page() {
     use regards_ipc::protocol::{UnsubscribeParams, UnsubscribeResult, codes};
     let live = live();
@@ -1270,7 +1270,7 @@ async fn live_unsubscribing_writes_to_the_list_or_opens_its_page() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_a_label_is_a_copy_in_the_labels_folder() {
     use regards_ipc::ClientError;
     use regards_ipc::protocol::{
@@ -1393,7 +1393,7 @@ async fn live_a_label_is_a_copy_in_the_labels_folder() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_a_copy_lands_in_the_other_folder_and_the_message_stays() {
     use regards_ipc::protocol::{CopyResult, MailboxCreateParams, MailboxSummary, MoveParams};
     let live = live();
@@ -1455,7 +1455,7 @@ async fn live_a_copy_lands_in_the_other_folder_and_the_message_stays() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_folders_are_made_renamed_deleted_and_trash_emptied() {
     use regards_ipc::ClientError;
     use regards_ipc::protocol::{MailboxCreateParams, MailboxRef, MailboxRenameParams, MailboxSummary, codes};
@@ -1573,7 +1573,7 @@ async fn live_folders_are_made_renamed_deleted_and_trash_emptied() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_formatted_mail_is_quoted_and_forwarded_formatted_in_local_time() {
     use regards_ipc::protocol::DraftForwardParams;
     let live = live();
@@ -1659,7 +1659,7 @@ async fn live_formatted_mail_is_quoted_and_forwarded_formatted_in_local_time() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_actions_taken_offline_reach_the_server_once_it_is_back() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -1799,7 +1799,7 @@ fn person(address: &str) -> Person {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_an_invitation_is_read_and_answered_to_its_organizer() {
     use regards_ipc::protocol::{InvitationAnswer, InvitationRespondParams, InvitationView, MessageRef};
     let live = live();
@@ -1876,7 +1876,7 @@ async fn live_an_invitation_is_read_and_answered_to_its_organizer() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_a_reply_can_be_undone_then_goes_out_once_and_lands_in_sent() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -2032,7 +2032,7 @@ async fn live_a_reply_can_be_undone_then_goes_out_once_and_lands_in_sent() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_a_message_that_may_have_gone_is_never_resent_by_itself() {
     let live = live();
     let script = fake_smtp::Script {
@@ -2126,7 +2126,7 @@ async fn live_a_message_that_may_have_gone_is_never_resent_by_itself() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_attached_files_go_out_with_the_message() {
     let live = live();
     let script = fake_smtp::Script::new(fake_smtp::Mode::StartTls {
@@ -2219,14 +2219,15 @@ async fn live_attached_files_go_out_with_the_message() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_a_forward_carries_the_original_files() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
         .await
         .unwrap();
     let report = b"From: Ada <ada@example.test>\r\nTo: Bob <bob@example.test>\r\nSubject: Report\r\n\
-        Date: Sun, 18 Oct 2026 11:00:00 +0000\r\nMIME-Version: 1.0\r\n\
+        Date: Sun, 18 Oct 2026 11:00:00 +0000\r\nMessage-ID: <report-1@example.test>\r\n\
+        References: <plan-0@example.test>\r\nMIME-Version: 1.0\r\n\
         Content-Type: multipart/mixed; boundary=\"b\"\r\n\r\n\
         --b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nPlease find the report attached.\r\n\
         --b\r\nContent-Type: application/pdf; name=\"report.pdf\"\r\n\
@@ -2280,17 +2281,61 @@ async fn live_a_forward_carries_the_original_files() {
     let delivered = tokio::time::timeout(Duration::from_secs(20), sent.next())
         .await
         .expect("the forward reached the SMTP server");
-    let files = regards_core::body::files(&delivered.data.unwrap());
+    let data = delivered.data.unwrap();
+    let files = regards_core::body::files(&data);
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].name, "report.pdf");
     assert_eq!(files[0].data, b"%PDF-1.4\n");
+    // In the original's conversation (#348): its Message-ID in References (not
+    // the rest of its conversation), and no In-Reply-To, as it is no reply.
+    let headers = regards_core::headers::parse(&data);
+    assert_eq!(headers.references, ["report-1@example.test"]);
+    assert!(headers.in_reply_to.is_empty(), "{:?}", headers.in_reply_to);
+
+    // Given another subject, a forward starts a conversation of its own.
+    let renamed: DraftView = desktop
+        .call(methods::DRAFT_FORWARD, MessageRef { id: original })
+        .await
+        .unwrap();
+    let _: DraftView = desktop
+        .call(
+            methods::DRAFT_UPDATE,
+            DraftUpdateParams {
+                id: renamed.id,
+                to: vec![person("carol@example.test")],
+                cc: vec![],
+                bcc: vec![],
+                subject: "The report, for you".into(),
+                body: renamed.body.clone(),
+                html: None,
+            },
+        )
+        .await
+        .unwrap();
+    let _: DraftSendResult = desktop
+        .call(
+            methods::DRAFT_SEND,
+            DraftSendParams {
+                id: renamed.id,
+                undo_seconds: Some(0),
+                send_at: None,
+                remind_at: None,
+            },
+        )
+        .await
+        .unwrap();
+    let delivered = tokio::time::timeout(Duration::from_secs(20), sent.next())
+        .await
+        .expect("the renamed forward reached the SMTP server");
+    let renamed = regards_core::headers::parse(&delivered.data.unwrap());
+    assert!(renamed.references.is_empty(), "{:?}", renamed.references);
 
     seed.logout().await;
     handle.abort();
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_send_again_starts_the_same_message_over() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -2327,7 +2372,7 @@ async fn live_send_again_starts_the_same_message_over() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_pin_and_set_aside_stay_on_the_device_and_can_be_undone() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -2420,7 +2465,7 @@ async fn live_pin_and_set_aside_stay_on_the_device_and_can_be_undone() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_snoozed_mail_comes_back_as_new_or_when_someone_replies() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -2585,7 +2630,7 @@ async fn live_snoozed_mail_comes_back_as_new_or_when_someone_replies() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_a_reminder_with_no_reply_comes_back_on_top_and_a_reply_ends_it() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -2722,7 +2767,7 @@ async fn live_a_reminder_with_no_reply_comes_back_on_top_and_a_reply_ends_it() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_a_reply_goes_out_from_the_address_it_was_written_to() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -2778,7 +2823,7 @@ async fn live_a_reply_goes_out_from_the_address_it_was_written_to() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_the_smart_inbox_sorts_by_section_and_follows_corrections() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -2942,7 +2987,7 @@ async fn live_the_smart_inbox_sorts_by_section_and_follows_corrections() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_rows_show_a_preview_a_paperclip_a_thread_size_and_unread_counts() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -3009,7 +3054,7 @@ async fn live_rows_show_a_preview_a_paperclip_a_thread_size_and_unread_counts() 
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_new_senders_can_be_held_accepted_or_blocked() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -3130,7 +3175,7 @@ async fn live_new_senders_can_be_held_accepted_or_blocked() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_drafts_are_kept_in_the_drafts_folder_and_picked_up_from_it() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -3314,7 +3359,7 @@ fn found_subjects(found: &SearchResult) -> Vec<String> {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_search_finds_mail_by_its_words_people_and_text() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -3437,7 +3482,7 @@ async fn search_server(desktop: &mut Client, query: &str) -> ServerSearchResult 
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_the_server_finds_the_text_of_mail_not_opened_here() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -3519,7 +3564,7 @@ async fn live_the_server_finds_the_text_of_mail_not_opened_here() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_agents_organise_mail_and_the_app_undoes_it() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -3746,7 +3791,7 @@ async fn once_moved(client: &mut Client, method: &str, ids: &[i64]) -> Result<Va
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_bulk_changes_and_deleting_for_good_wait_for_the_person() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -3862,7 +3907,7 @@ fn orders(n: u32, subject: &str, content_type: &str, body: &str) -> Vec<u8> {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_mail_that_gives_orders_moves_nothing() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -4019,7 +4064,7 @@ async fn live_mail_that_gives_orders_moves_nothing() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_a_senders_remote_images_load_once_the_person_allows_them() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -4109,7 +4154,7 @@ async fn new_mail(desktop: &mut Client) -> Vec<ArrivalView> {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_new_mail_is_told_of_but_not_an_inbox_seen_for_the_first_time() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -4155,7 +4200,7 @@ async fn live_new_mail_is_told_of_but_not_an_inbox_seen_for_the_first_time() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_recent_inbox_mail_is_downloaded_ahead_once_turned_on() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -4233,7 +4278,7 @@ async fn fake_provider(answer: &'static str) -> (u16, tokio::sync::mpsc::Unbound
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_the_assistant_summarises_and_drafts_a_reply_with_the_persons_key() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -4387,7 +4432,7 @@ fn with_files() -> Vec<u8> {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_attachments_can_be_shown_saved_and_opened() {
     let live = live();
     let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
@@ -4505,7 +4550,7 @@ async fn live_attachments_can_be_shown_saved_and_opened() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_an_agent_learns_what_the_server_has_and_what_it_refused() {
     use regards_ipc::protocol::{
         MailboxCreateParams, MailboxSummary, MoveParams, ServerChange, ServerStatusParams, ServerStatusResult,
@@ -4575,7 +4620,7 @@ async fn live_an_agent_learns_what_the_server_has_and_what_it_refused() {
     let status = status_becomes(&mut agent, |status| status.waiting.is_empty()).await;
     assert!(status.refused.is_empty(), "{status:?}");
 
-    // The folder goes on the server, unknown to Regards: a move there shows
+    // The folder goes on the server, unknown to Zenobox: a move there shows
     // here at once, the server refuses it, and the agent is told which
     // message it was. The message is back where the server has it.
     seed.delete_mailbox(b"Garden").await.unwrap();

@@ -1,5 +1,6 @@
-import { type RefObject, useEffect, useRef } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, type RefObject, useEffect, useRef } from "react";
 import { spoken, t } from "./i18n";
+import { composing as imeComposing } from "./ime";
 import type { IconName } from "./icons";
 import { type BaseSet, OTHER_APP_KEYS, baseOf } from "./keysets";
 import { type KeySet, getPrefs } from "./prefs";
@@ -34,6 +35,24 @@ const layers: Layer[] = [];
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 /** How the platform names the key behind "Mod+": Ctrl, or ⌘ on macOS. */
 export const MOD_KEY = isMac ? "⌘" : "Ctrl";
+
+// An input method (Chinese, Japanese…) sends compositionend before the Enter
+// that commits its text. That Enter must not answer a shortcut: remember it
+// for the rest of the tick, after which another Enter is an ordinary key.
+let justCommitted = false;
+
+/** An input method has just committed text: ignore the key that committed it. */
+export function compositionEnd() {
+  justCommitted = true;
+  setTimeout(() => {
+    justCommitted = false;
+  }, 0);
+}
+
+/** Whether a key belongs to an input method (or is the key that just committed one). */
+export function composing(event: KeyboardEvent | ReactKeyboardEvent): boolean {
+  return justCommitted || imeComposing(event);
+}
 
 export function useShortcuts(shortcuts: Shortcuts, options: { modal?: boolean } = {}) {
   const keys = useRef(shortcuts);
@@ -140,7 +159,7 @@ const FRENCH_KEYS: Record<string, string> = {
   Space: "Espace",
 };
 
-/** Key names in a text, as the app's language names them. */
+/** Key names in a text, as the app's language names them: Chinese keyboards keep Shift, Enter, Esc and the others. */
 const localKeys = (text: string) =>
   spoken() === "fr" ? text.replace(/\b(Shift|Delete|Backspace|Escape|Esc|Enter|Space)\b/g, (key) => FRENCH_KEYS[key]) : text;
 
@@ -198,28 +217,6 @@ function typing(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
-
-// A composition was committed just now: WebKit sends the committing keydown
-// after compositionend, when isComposing is already false. Cleared in a
-// timeout, after that keydown. One composition at a time, so one flag.
-let justCommitted = false;
-
-/**
- * A key an input method is working on: a composition's own keydowns
- * (isComposing, or the older 229 mark), and, on WebKit, the keydown that
- * commits it — compositionend fires before it there, so the flag above is
- * what catches it. From a React event, pass its `nativeEvent`: React's
- * copy leaves the composition state out.
- */
-export const composing = (event: KeyboardEvent) => event.isComposing || event.keyCode === 229 || justCommitted;
-
-/** On the input: remember a commitment for the keydown that follows it (see composing). */
-export const compositionEnd = () => {
-  justCommitted = true;
-  setTimeout(() => {
-    justCommitted = false;
-  });
-};
 
 export type CommandId =
   | "next"

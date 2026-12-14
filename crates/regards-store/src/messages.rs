@@ -96,6 +96,14 @@ pub fn upsert(tx: &Transaction<'_>, mailbox_id: i64, messages: &[NewMessage]) ->
          RETURNING id",
     )?;
     let own = crate::smart::own_addresses(tx, &account_id)?;
+    // Messages moved here without a new UID wait here for this sync (`complete_move`).
+    let awaited: bool = tx.query_row(
+        "SELECT EXISTS (SELECT 1 FROM messages WHERE moving_to = ?1 AND awaits_target = 1)",
+        [mailbox_id],
+        |r| r.get(0),
+    )?;
+    let mut arrived = tx
+        .prepare_cached("DELETE FROM messages WHERE moving_to = ?1 AND awaits_target = 1 AND message_id_header = ?2")?;
     for message in messages {
         let headers = &message.headers;
         let received_at = message.received_at.or(headers.date).unwrap_or(0);
@@ -130,6 +138,9 @@ pub fn upsert(tx: &Transaction<'_>, mailbox_id: i64, messages: &[NewMessage]) ->
         crate::threads::assign(tx, &account_id, row, headers.message_id.as_deref(), &references)?;
         if let Some(message_id) = headers.message_id.as_deref() {
             crate::labels::synced(tx, mailbox_id, message_id)?;
+            if awaited {
+                arrived.execute(params![mailbox_id, message_id])?;
+            }
         }
         // Mail from the account itself: everyone it went to is someone it writes to.
         let from = headers.from.as_ref().and_then(|p| p.address.as_deref());
@@ -308,12 +319,12 @@ pub fn shown_uids(conn: &Connection, mailbox_id: i64) -> Result<Vec<u32>, StoreE
     Ok(uids)
 }
 
-/// Remove the given UIDs; returns how many were removed. A uid on its way out
-/// of the folder (a move) is left alone: the server let it go because the
-/// move did, not because it expunged it behind the move's back.
+/// Remove the given UIDs; returns how many were removed. A message the
+/// server moved away, waiting for its target's sync ([`complete_move`]),
+/// stays: its UID is gone from this folder because it is elsewhere now.
 pub fn delete_uids(tx: &Transaction<'_>, mailbox_id: i64, uids: &[u32]) -> Result<usize, StoreError> {
     let mut statement =
-        tx.prepare_cached("DELETE FROM messages WHERE mailbox_id = ?1 AND uid = ?2 AND moving_to IS NULL")?;
+        tx.prepare_cached("DELETE FROM messages WHERE mailbox_id = ?1 AND uid = ?2 AND awaits_target = 0")?;
     let mut removed = 0;
     for uid in uids {
         removed += statement.execute(params![mailbox_id, uid])?;
@@ -337,12 +348,12 @@ pub fn set_moving_to(
 
 /// The server moved `uids` from `source` to `target`. With the new UIDs
 /// (COPYUID) the rows move in place and keep their ids, so undo still finds
-/// them. Without, they stay put for now, shown in the folder they are on
-/// their way to, and each goes once that folder's sync has brought its twin
-/// in (`settle_moves`) — deleting them right away would lose them for good
-/// on servers whose UIDNEXT does not count the copies it makes, so the
-/// folder's sync never fetches the new UID. A row the folder already holds
-/// (its Message-ID is there) and one without a Message-ID to match go now.
+/// them. Without, the server has not said where they are now: each stays
+/// shown in `target`, waiting, until the target's sync brings it ([`upsert`],
+/// by its Message-ID). A slow or missed sync then leaves it shown where it
+/// was put, not lost (#353). One the target already has, or without a
+/// Message-ID to find it by, is removed, and the next sync of `target`
+/// brings it.
 pub fn complete_move(
     tx: &Transaction<'_>,
     source: i64,
@@ -358,41 +369,46 @@ pub fn complete_move(
             statement.execute(params![source, target, old, new])?;
         }
     }
-    // Whatever did not move in place (no COPYUID, or a sync already fetched it
-    // there): a row whose Message-ID the folder holds has arrived, and one
-    // without a Message-ID cannot be told apart from what arrives — both go
-    // now; the rest wait for their twin (`settle_moves`).
-    let mut statement = tx.prepare_cached(
+    // Whatever did not move in place (no COPYUID, or a sync already fetched it there).
+    let mut gone = tx.prepare_cached(
         "DELETE FROM messages WHERE mailbox_id = ?1 AND uid = ?2 AND moving_to = ?3 \
-         AND (message_id_header IS NULL OR EXISTS \
-         (SELECT 1 FROM messages t WHERE t.mailbox_id = ?3 AND t.message_id_header = messages.message_id_header))",
+         AND (message_id_header IS NULL OR EXISTS (SELECT 1 FROM messages t \
+         WHERE t.mailbox_id = ?3 AND t.message_id_header = messages.message_id_header AND t.moving_to IS NULL))",
+    )?;
+    let mut waiting = tx.prepare_cached(
+        "UPDATE messages SET awaits_target = 1 WHERE mailbox_id = ?1 AND uid = ?2 AND moving_to = ?3",
     )?;
     for uid in uids {
-        statement.execute(params![source, uid, target])?;
+        gone.execute(params![source, uid, target])?;
+        waiting.execute(params![source, uid, target])?;
     }
     Ok(())
 }
 
-/// The rows a move without COPYUID left in the folder they moved from, on
-/// their way into this one: once this folder holds their Message-IDs, they
-/// have landed and go.
-pub fn settle_moves(tx: &Transaction<'_>, mailbox_id: i64) -> Result<usize, StoreError> {
-    Ok(tx.execute(
-        "DELETE FROM messages WHERE moving_to = ?1 AND EXISTS \
-         (SELECT 1 FROM messages t WHERE t.mailbox_id = ?1 AND t.message_id_header = messages.message_id_header)",
-        [mailbox_id],
-    )?)
+/// Whether message `id` was moved by the server without a new UID and waits
+/// for its target's sync ([`complete_move`]): there is nothing left of it in
+/// its folder to act on.
+pub fn awaits_target(conn: &Connection, id: i64) -> Result<bool, StoreError> {
+    let waits = conn
+        .query_row("SELECT awaits_target FROM messages WHERE id = ?1", [id], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    Ok(waits == Some(1))
 }
 
-/// How many messages of this folder are on their way out to another one (a
-/// move whose server gave no COPYUID): the server has let them go, so they do
-/// not count toward the folder's EXISTS.
-pub fn moving_out_count(conn: &Connection, mailbox_id: i64) -> Result<u32, StoreError> {
-    Ok(conn.query_row(
-        "SELECT COUNT(*) FROM messages WHERE mailbox_id = ?1 AND moving_to IS NOT NULL",
-        [mailbox_id],
-        |row| row.get::<_, i64>(0).map(|n| n as u32),
-    )?)
+/// The Message-IDs of the messages moved to `mailbox_id` without a new UID
+/// that still wait for its sync ([`complete_move`]): what that sync looks
+/// for, since the server may never count them as new there (#353).
+pub fn awaited_in(conn: &Connection, mailbox_id: i64) -> Result<Vec<String>, StoreError> {
+    let mut statement = conn.prepare_cached(
+        "SELECT DISTINCT message_id_header FROM messages \
+         WHERE moving_to = ?1 AND awaits_target = 1 AND message_id_header IS NOT NULL",
+    )?;
+    let ids = statement
+        .query_map([mailbox_id], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(ids)
 }
 
 /// Remove every message of a mailbox, for example after a UIDVALIDITY change.
@@ -1227,81 +1243,6 @@ mod tests {
                 ..Headers::default()
             },
         }
-    }
-
-    #[tokio::test]
-    async fn a_move_without_copyuid_waits_for_its_twin_to_land() {
-        let (_temp, store, inbox) = store_with_inbox().await;
-        let archive = store
-            .write(move |tx| {
-                let account: String =
-                    tx.query_row("SELECT account_id FROM mailboxes WHERE id = ?1", [inbox], |r| r.get(0))?;
-                mailboxes::reconcile(
-                    tx,
-                    &account,
-                    &[
-                        RemoteMailbox {
-                            remote_name: b"INBOX".to_vec(),
-                            name: "INBOX".into(),
-                            delimiter: Some('/'),
-                            role: Some(Role::Inbox),
-                            selectable: true,
-                            attributes: vec![],
-                        },
-                        RemoteMailbox {
-                            remote_name: b"Archive".to_vec(),
-                            name: "Archive".into(),
-                            delimiter: Some('/'),
-                            role: None,
-                            selectable: true,
-                            attributes: vec![],
-                        },
-                    ],
-                )?;
-                Ok(mailboxes::list(tx, &account)?
-                    .into_iter()
-                    .find(|m| m.name == "Archive")
-                    .unwrap()
-                    .id)
-            })
-            .await
-            .unwrap()
-            .value;
-        let mut mail = message(1, 1000, "moved");
-        mail.headers.message_id = Some("m@x".into());
-        let naked = message(2, 2000, "no message-id");
-        let mut twin = message(3, 3000, "moved");
-        twin.headers.message_id = Some("m@x".into());
-        store
-            .write(move |tx| {
-                upsert(tx, inbox, &[mail, naked])?;
-                // The move is queued: both rows are on their way into the archive.
-                set_moving_to(tx, inbox, &[1, 2], Some(archive))?;
-                // The server moved both and gave no COPYUID: the row with a
-                // Message-ID waits, shown in the archive; one without one cannot
-                // be told apart from what arrives, and goes.
-                complete_move(tx, inbox, archive, &[1, 2], None)?;
-                let waiting = by_uids(tx, inbox, &[1])?[0].clone();
-                assert_eq!(waiting.moving_to, Some(archive));
-                assert!(by_uids(tx, inbox, &[2])?.is_empty(), "no Message-ID, no wait");
-                // The archive's sync brings the twin in: the row that waited goes.
-                upsert(tx, archive, &[twin])?;
-                assert_eq!(settle_moves(tx, archive)?, 1);
-                assert!(get(tx, waiting.id)?.is_none(), "its twin is in the archive now");
-                // A move the archive already holds (its Message-ID is there) goes at once.
-                let mut again = message(4, 4000, "again");
-                again.headers.message_id = Some("m@x".into());
-                upsert(tx, inbox, &[again])?;
-                set_moving_to(tx, inbox, &[4], Some(archive))?;
-                complete_move(tx, inbox, archive, &[4], None)?;
-                assert!(
-                    by_uids(tx, inbox, &[4])?.is_empty(),
-                    "the archive holds its twin already"
-                );
-                Ok(())
-            })
-            .await
-            .unwrap();
     }
 
     #[tokio::test]

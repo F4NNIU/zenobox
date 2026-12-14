@@ -5,12 +5,14 @@ import { AgentConnect } from "./AgentConnect";
 import { NotesSection, VoiceEditor, VoiceSection } from "./AgentVoice";
 import type { Identity } from "./identities";
 import { AgentsGate } from "./AgentsGate";
+import { AccessRequests, ACCESS_RANK as RANK } from "./AccessRequests";
 import { AgentHolds } from "./AgentHolds";
 import { leafName } from "./views";
 import { AGENT_ACCESS_LEVELS, AGENT_SEND_WINDOW, type AgentAccess, setAgentAccess, setAgentSend } from "./agents";
 import { AccountLogin } from "./AccountLogin";
 import { AddAccount } from "./AddAccount";
 import { IdentitiesEditor } from "./IdentitiesEditor";
+import { RoutesEditor } from "./RoutesEditor";
 import { AssistantPage } from "./AssistantSettings";
 import { OauthWaiting, PROVIDERS, useOauth } from "./OauthSignIn";
 import { Avatar } from "./Avatar";
@@ -22,7 +24,7 @@ import { type Screening, setScreening } from "./smart";
 import { TemplatesEditor } from "./TemplatesEditor";
 import type { AccountMail, MailState, ServiceCheck } from "./mail";
 import { KEYED_ACTIONS, keysFor } from "./actions";
-import { COMMANDS, MOD_KEY, commandHint, commandKeys, composing, compositionEnd, keyText, pressedNames, refusedKey, shortcutList, useShortcuts } from "./shortcuts";
+import { COMMANDS, MOD_KEY, commandHint, commandKeys, keyText, pressedNames, refusedKey, shortcutList, useShortcuts } from "./shortcuts";
 import { ACCOUNT_COLOURS, COLOUR_NAMES, type KeySet, type Prefs, accountColour, accountLabel, setPrefs, usePrefs } from "./prefs";
 import { Choice, LinkRow, Option, Select, Toggle } from "./SettingsControls";
 import {
@@ -39,6 +41,8 @@ import {
 } from "./SettingsPages";
 import { useDialogFocus } from "./dialogFocus";
 import { appLocale, t, tn } from "./i18n";
+import { serviceError } from "./i18n-daemon";
+import { composing } from "./ime";
 
 export type SettingsTab =
   | "accounts"
@@ -297,6 +301,19 @@ function AgentsTab({
       </p>
       {error && <p className="error" role="alert">{error}</p>}
       <AgentsGate />
+      <AccessRequests
+        accounts={accounts.map(({ account }) => ({ id: account.id, email: account.email, agent_access: levelOf(account) }))}
+        confirm={confirm}
+        onGranted={(ids, level) =>
+          setChosen((now) => {
+            const next = { ...now };
+            for (const { account } of accounts) {
+              if (ids.includes(account.id) && RANK[levelOf(account)] < RANK[level]) next[account.id] = level;
+            }
+            return next;
+          })
+        }
+      />
       <AgentHolds accounts={accounts.map(({ account }) => ({ id: account.id, email: account.email }))} focus={focusHold} />
       {accounts.length === 0 ? (
         <p className="muted">{t("Add an account first.")}</p>
@@ -362,7 +379,7 @@ function AgentsTab({
         ))}
       </dl>
       <p className="muted settings-note">
-        {t("Each level allows what the one before it does. What agents change can be undone from the activity below for ten minutes. Whatever level an account has, changes to more than 50 messages at once and deleting for good wait for you at the top of this page, and so does every send, unless an account lets its sends go after a delay.")}
+        {t("Each level allows what the one before it does. What agents change can be undone from the activity below for a day. Whatever level an account has, changes to more than 50 messages at once and deleting for good wait for you at the top of this page, and so does every send, unless an account lets its sends go after a delay.")}
       </p>
       <VoiceSection accounts={accounts.map(({ account }) => account)} onOpen={setVoiceFor} />
       <NotesSection confirm={confirm} />
@@ -429,10 +446,8 @@ function AccountName({ account }: { account: AccountSummary }) {
           setState("idle");
         }}
         onBlur={save}
-        onCompositionEnd={compositionEnd}
         onKeyDown={(event) => {
-          if (composing(event.nativeEvent)) return;
-          if (event.key === "Enter") event.currentTarget.blur();
+          if (event.key === "Enter" && !composing(event)) event.currentTarget.blur();
         }}
       />
       <span className="muted small" aria-live="polite">
@@ -498,9 +513,9 @@ function AccountRow({
     }
   };
 
-  const problem = error ?? oauth.error ?? entry.error ?? sync?.last_error ?? null;
+  const problem = serviceError(error ?? oauth.error ?? entry.error ?? sync?.last_error);
   // The push connection keeps failing: new mail arrives only when synced, until it works again.
-  const pushStopped = !problem && !sync?.push_active && sync?.push_error ? sync.push_error : null;
+  const pushStopped = !problem && !sync?.push_active && sync?.push_error ? serviceError(sync.push_error) : null;
   const busy = syncing || Boolean(sync?.running);
   // Live: a green dot and one word; the sentence is its tooltip.
   const live = !account.needs_sign_in && !busy && !problem && !pushStopped && Boolean(sync?.push_active);
@@ -654,6 +669,12 @@ function AccountRow({
               }
             />
           </Option>
+        )}
+        {many && (
+          <details className="account-routes">
+            <summary>{t("Mail that arrives here")}</summary>
+            <RoutesEditor accountId={account.id} />
+          </details>
         )}
       </li>
     )}

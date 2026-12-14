@@ -7,10 +7,11 @@ import { Icon } from "./icons";
 import { type Note, NOTE_MAX, addNote, listNotes, noteSettings, removeNote, updateNote } from "./notes";
 import type { Anchor } from "./Menu";
 import { searchTerm } from "./search";
-import { composing, compositionEnd, useShortcuts } from "./shortcuts";
+import { useShortcuts } from "./shortcuts";
 import { type Explanation, type Policy, SECTION_LABELS, blockSender, blockableDomain, explain, reasonText, setSender, setSenderQuiet } from "./smart";
 import { useDialogFocus } from "./dialogFocus";
 import { t, tn } from "./i18n";
+import { composing } from "./ime";
 import { Select } from "./SettingsControls";
 
 /** Where a sender's mail goes: sorted by Zenobox, or always one section. */
@@ -379,9 +380,8 @@ function SenderNotes({
                     maxLength={NOTE_MAX}
                     value={editing.text}
                     onChange={(event) => setEditing({ id: note.id, text: event.target.value })}
-                    onCompositionEnd={compositionEnd}
                     onKeyDown={(event) => {
-                      if (composing(event.nativeEvent)) return;
+                      if (composing(event)) return;
                       if (event.key === "Enter") save();
                       if (event.key === "Escape") {
                         event.stopPropagation();
@@ -456,9 +456,8 @@ function SenderNotes({
           maxLength={NOTE_MAX}
           value={adding}
           onChange={(event) => setAdding(event.target.value)}
-          onCompositionEnd={compositionEnd}
           onKeyDown={(event) => {
-            if (composing(event.nativeEvent)) return;
+            if (composing(event)) return;
             if (event.key === "Enter") add();
           }}
         />

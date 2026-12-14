@@ -17,7 +17,7 @@ use imap_types::sequence::{SeqOrUid, Sequence, SequenceSet};
 use imap_types::status::{StatusDataItem, StatusDataItemName};
 use std::num::{NonZeroU32, NonZeroU64};
 
-/// The headers Regards keeps for lists and threading, and those the Smart
+/// The headers Zenobox keeps for lists and threading, and those the Smart
 /// Inbox reads to tell newsletters and notifications from people.
 const HEADER_FIELDS: &[&str] = &[
     "DATE",
@@ -58,14 +58,21 @@ pub enum SearchTerm {
     /// Received on this day or after.
     Since(i64),
     Not(Box<SearchTerm>),
+    /// The message with this Message-ID (without its angle brackets). As
+    /// with every header, servers find parts too: Dovecot also finds a longer
+    /// ID ending like it. Check the Message-ID of what is found.
+    MessageId(String),
 }
 
 impl SearchTerm {
     fn is_ascii(&self) -> bool {
         match self {
-            Self::Text(text) | Self::From(text) | Self::To(text) | Self::Cc(text) | Self::Subject(text) => {
-                text.is_ascii()
-            }
+            Self::Text(text)
+            | Self::From(text)
+            | Self::To(text)
+            | Self::Cc(text)
+            | Self::Subject(text)
+            | Self::MessageId(text) => text.is_ascii(),
             Self::Not(term) => term.is_ascii(),
             Self::Seen | Self::Unseen | Self::Flagged | Self::Before(_) | Self::Since(_) => true,
         }
@@ -96,6 +103,8 @@ fn search_key(term: &SearchTerm) -> Result<SearchKey<'static>, ImapError> {
         SearchTerm::Before(days) => SearchKey::Before(day(*days)?),
         SearchTerm::Since(days) => SearchKey::Since(day(*days)?),
         SearchTerm::Not(term) => SearchKey::Not(Box::new(search_key(term)?)),
+        // As the header has it, in brackets.
+        SearchTerm::MessageId(id) => SearchKey::Header(text("Message-ID")?, text(&format!("<{id}>"))?),
     })
 }
 

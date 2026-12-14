@@ -14,12 +14,12 @@ AI agents (Claude Code, Codex, Cursor and others) are first-class users of our c
 ## Decision
 
 1. **Surfaces:**
-   - `regards` CLI with human output by default and `--json`: stable snake_case fields, ISO 8601 dates, and an additive-only schema within a major version.
-   - `regards mcp`, an MCP server over stdio. Its tools map 1:1 to CLI commands and core intents.
-   - `regards skill [--install <dir>]` prints or installs agent instructions.
+   - `zenobox` CLI with human output by default and `--json`: stable snake_case fields, ISO 8601 dates, and an additive-only schema within a major version.
+   - `zenobox mcp`, an MCP server over stdio. Its tools map 1:1 to CLI commands and core intents.
+   - `zenobox skill [--install <dir>]` prints or installs agent instructions.
    - All three use the `agent` principal over the IPC transport (ADR-0006).
    - Implementation choice: the official Rust MCP SDK versus a minimal in-house JSON-RPC implementation, decided in a Phase-5 spike, subject to licence and maintenance checks.
-     - **Decided (2026-10-19): in-house.** MCP over stdio is newline-delimited JSON-RPC 2.0, and Regards needs four methods (`initialize`, `ping`, `tools/list`, `tools/call`). The daemon already speaks JSON-RPC, so an SDK would be a much larger dependency than the code it saves. The tools come from the same list as the CLI's commands (`regards-cli/src/tools.rs`). This can be revisited if Regards needs more of the protocol (resources, prompts, sampling).
+     - **Decided (2026-10-19): in-house.** MCP over stdio is newline-delimited JSON-RPC 2.0, and Zenobox needs four methods (`initialize`, `ping`, `tools/list`, `tools/call`). The daemon already speaks JSON-RPC, so an SDK would be a much larger dependency than the code it saves. The tools come from the same list as the CLI's commands (`regards-cli/src/tools.rs`). This can be revisited if Zenobox needs more of the protocol (resources, prompts, sampling).
 2. **Access levels**, set **per account** (and per shared mailbox later), enforced **in the daemon** for every intent, with the default **Off**:
 
    | Level | Allows |
@@ -30,11 +30,12 @@ AI agents (Claude Code, Codex, Cursor and others) are first-class users of our c
    | Send | Triage + send, schedule and unschedule, calendar replies (iTIP) |
 
    Only the `ui` principal can change levels. Errors name the setting to change.
+   - **Asking for access** (added 2026-12): an agent that finds no account open, or not the one it needs, may ask for a level (`zenobox request-access`, method `access.ask`), naming an account and saying why. The person is notified and answers in the app: they open the accounts they choose, at the level they choose (never lowering one), or decline. The agent's answer is the same whether or not the account it named exists, so a closed account stays invisible. One request waits per level and account; after a decline, the same is not put to the person again for a day; at most three wait at once; undecided, a request expires after a day.
 3. **Holds.** Policy per level and intent class:
    - **Send-tier intents** default to *require approval*. Configurable: *execute with an N-second undo window*.
    - **Bulk or destructive intents** (more than X targets, permanent delete) always require approval.
    - A held intent returns `pending(hold_id)` to the agent.
-   - The desktop shows an approval popup with Approve / Reject / Run now / Undo, and `regards holds list|approve|reject` exists for headless use.
+   - The desktop shows an approval popup with Approve / Reject / Run now / Undo, and `zenobox holds list|approve|reject` exists for headless use.
    - Holds expire after a configurable time.
 4. **Audit log.** Every agent intent is recorded with timestamp, agent session ID, command and arguments, targets, access level, decision (allowed / denied / held / approved / rejected), result, duration and a **before-state snapshot**.
    - It is viewable and filterable in Settings → Agents.
@@ -46,7 +47,7 @@ AI agents (Claude Code, Codex, Cursor and others) are first-class users of our c
    - No permanent delete without approval.
    - Agents cannot read credentials or change settings.
    - Per-session rate limits.
-   - Responses include **deep links** (`regards://draft/<id>`) so the user can review in the app.
+   - Responses include **deep links** (`zenobox://draft/<id>`) so the user can review in the app.
 6. **Deleted drafts and unscheduled messages:** the semantics are explicit and documented for agents. For example, unscheduling returns a draft with a new ID, and deleting a draft is permanent.
 
 ## Alternatives considered

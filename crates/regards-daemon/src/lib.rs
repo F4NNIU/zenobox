@@ -1,10 +1,11 @@
-//! The Regards daemon (ADR-0005).
+//! The Zenobox daemon (ADR-0005).
 //!
 //! One daemon runs per data directory, normally one per OS user. It is the only
 //! process that owns the user's mail data; the desktop app, the CLI and the MCP
 //! server talk to it over the local API (ADR-0006).
 
 mod access;
+mod access_requests;
 mod accounts;
 mod actions;
 mod agents;
@@ -34,6 +35,7 @@ mod people;
 mod prefetch;
 mod push;
 mod queue;
+mod routes;
 mod saved;
 mod scheduler;
 mod search;
@@ -67,7 +69,7 @@ use tokio::sync::{OnceCell, watch};
 /// Errors starting the daemon.
 #[derive(Debug, thiserror::Error)]
 pub enum DaemonError {
-    #[error("another Regards daemon is already running for {0}")]
+    #[error("another Zenobox daemon is already running for {0}")]
     AlreadyRunning(PathBuf),
     #[error("could not prepare the data directory {path}: {source}")]
     DataDir { path: PathBuf, source: io::Error },
@@ -419,7 +421,7 @@ fn restrict_to_owner(_dir: &std::path::Path) -> io::Result<()> {
 /// Debug builds only: also trust the CA certificates in this PEM file for IMAP,
 /// to develop against a local test server. Release builds ignore it.
 #[cfg(debug_assertions)]
-const DEV_EXTRA_CA_ENV: &str = "REGARDS_DEV_EXTRA_CA";
+const DEV_EXTRA_CA_ENV: &str = "ZENOBOX_DEV_EXTRA_CA";
 
 fn default_tls() -> TlsOptions {
     #[cfg(debug_assertions)]

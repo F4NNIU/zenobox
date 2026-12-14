@@ -11,12 +11,10 @@
 //!   filter; with a clock ([`parse_at`]), so do "today", "last week" and
 //!   the like, in local days.
 //! - Anything else with a colon is searched as words.
-//! - Chinese text is segmented with a local dictionary before it reaches FTS5.
+//! - Chinese text reaches FTS5 as overlapping pairs of characters, so a
+//!   word is found anywhere in a run with no spaces to split it on.
 //!
 //! What is typed never reaches FTS5's own syntax: every word is quoted.
-
-use jieba_rs::Jieba;
-use std::sync::OnceLock;
 
 /// What a search asks for.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -380,14 +378,25 @@ pub fn is_han(c: char) -> bool {
     )
 }
 
-fn jieba() -> &'static Jieba {
-    static JIEBA: OnceLock<Jieba> = OnceLock::new();
-    // Loaded on first use, so starting the app never waits for the dictionary.
-    JIEBA.get_or_init(Jieba::new)
+/// Overlapping pairs of characters in a run, plus its last character alone.
+/// `中文分词` becomes `中文 文分 分词 词`: a search for one character still
+/// finds a run, and a search for two or more keeps their order. This is the
+/// `cjk_bigram` approach; no dictionary is loaded and no text leaves the device.
+fn bigrams(run: &str) -> Vec<String> {
+    let chars: Vec<char> = run.chars().collect();
+    let mut out = chars
+        .windows(2)
+        .map(|pair| pair.iter().collect::<String>())
+        .collect::<Vec<_>>();
+    if let Some(last) = chars.last() {
+        out.push(last.to_string());
+    }
+    out
 }
 
-/// Text as FTS5 should see it: Han runs become space-separated words; everything
-/// else is left alone so addresses, file names and Latin prefixes keep working.
+/// Text as FTS5 should see it: Han runs become space-separated overlapping
+/// pairs; everything else is left alone so addresses, file names and Latin
+/// prefixes keep working.
 pub fn segment_for_fts(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + text.len() / 4);
     let mut chars = text.char_indices().peekable();
@@ -404,11 +413,11 @@ pub fn segment_for_fts(text: &str) -> String {
             end = next + next_c.len_utf8();
             chars.next();
         }
-        for word in jieba().cut(&text[start..end], true) {
+        for pair in bigrams(&text[start..end]) {
             if out.chars().next_back().is_some_and(|last| !last.is_whitespace()) {
                 out.push(' ');
             }
-            out.push_str(word.word);
+            out.push_str(&pair);
         }
         // Keep a following Latin word or digit from joining the last Han token.
         out.push(' ');
@@ -416,14 +425,49 @@ pub fn segment_for_fts(text: &str) -> String {
     out
 }
 
-/// A word as the index splits it: `ada@example.org` is "ada", "example", "org",
-/// and `中文分词` is "中文", "分词".
+/// A word as the query asks for it: `ada@example.org` is "ada", "example",
+/// "org"; a Han run is one piece of overlapping pairs, `中文分词` becomes
+/// `中文 文分 分词`, kept together so the caller can quote it as a phrase and
+/// keep the order. A lone Han character stays a piece of its own. The trailing
+/// character the index adds is left out here: the pairs already match, and
+/// adding it would make the last pair optional.
 pub fn pieces(word: &str) -> Vec<String> {
-    segment_for_fts(word)
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|piece| !piece.is_empty())
-        .map(str::to_lowercase)
-        .collect()
+    let mut out = Vec::new();
+    let chars: Vec<char> = word.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        if is_han(chars[i]) {
+            let start = i;
+            while i < chars.len() && is_han(chars[i]) {
+                i += 1;
+            }
+            let run = &chars[start..i];
+            if run.len() == 1 {
+                out.push(run[0].to_string());
+            } else {
+                out.push(
+                    run.windows(2)
+                        .map(|p| p.iter().collect::<String>())
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                );
+            }
+        } else {
+            let start = i;
+            while i < chars.len() && !is_han(chars[i]) {
+                i += 1;
+            }
+            out.extend(
+                chars[start..i]
+                    .iter()
+                    .collect::<String>()
+                    .split(|c: char| !c.is_alphanumeric())
+                    .filter(|p| !p.is_empty())
+                    .map(str::to_lowercase),
+            );
+        }
+    }
+    out
 }
 
 fn term(field: Option<Field>, quoted: &str, negated: bool) -> String {
@@ -668,14 +712,18 @@ mod tests {
     }
 
     #[test]
-    fn chinese_words_are_segmented_before_fts5() {
-        assert_eq!(segment_for_fts("中文分词"), "中文 分词 ");
-        assert_eq!(text("中文分词"), Some(r#""中文"* "分词"*"#.into()));
+    fn chinese_runs_become_overlapping_pairs_before_fts5() {
+        assert_eq!(segment_for_fts("中文分词"), "中文 文分 分词 词 ");
+        assert_eq!(segment_for_fts("中"), "中 ");
+        assert_eq!(text("中文分词"), Some(r#""中文 文分 分词"*"#.into()));
         assert_eq!(text("中文 分词"), Some(r#""中文" "分词"*"#.into()));
-        assert_eq!(text(r#""中文分词""#), Some(r#""中文 分词""#.into()));
+        assert_eq!(text(r#""中文分词""#), Some(r#""中文 文分 分词""#.into()));
         assert_eq!(parse(r#""中文分词""#).terms[0].text, "中文分词");
         assert_eq!(text("中文email"), Some(r#""中文"* "email"*"#.into()));
         assert_eq!(text("分"), Some(r#""分"*"#.into()), "one Han char is a useful prefix");
+        // The pairs' order is kept: a reversed phrase is a different expression.
+        assert_eq!(text(r#""分词中文""#), Some(r#""分词 词中 中文""#.into()));
+        assert_ne!(text(r#""分词中文""#), text(r#""中文分词""#));
     }
 
     #[test]

@@ -1,5 +1,4 @@
 import { type Editor, Extension } from "@tiptap/core";
-import { listen } from "@tauri-apps/api/event";
 import { Icon } from "./icons";
 import Image from "@tiptap/extension-image";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
@@ -8,12 +7,12 @@ import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IMAGE_TYPES } from "./images";
-import { pasteFromClipboard } from "./paste";
-import { commandOf, composing, compositionEnd } from "./shortcuts";
+import { commandOf, pressedNames } from "./shortcuts";
 // ProseMirror's base styles as files: the app's CSP allows no injected <style>.
 import "prosemirror-view/style/prosemirror.css";
 import "prosemirror-gapcursor/style/gapcursor.css";
 import { t } from "./i18n";
+import { composing } from "./ime";
 import { Select } from "./SettingsControls";
 
 /** An image in the text, shown from its bytes, marked with its Content-ID (images.ts). */
@@ -113,24 +112,47 @@ const Indent = Extension.create({
   },
 });
 
+/** How long the system has to paste after Cmd/Ctrl+Shift+V before the editor does it itself. */
+export const PLAIN_PASTE_WAIT_MS = 50;
+
 /**
- * The `type="cite"` a quoted message carries, kept as the editor holds it. A
- * reader folds that quote under the reply (fold_quotes); a quote written here
- * has no mark, and stays open. The editor's quote node keeps no attributes of
- * its own, so without this the mark is dropped on the way in, and the message
- * under a reply goes out unmarked.
+ * Cmd/Ctrl+Shift+V pastes as plain text: the words take the message's own
+ * style, not the fonts and colours of where they were copied (#349). Where
+ * the system pastes on those keys (Windows), the editor already takes the
+ * text alone while Shift is held, so it is left to do so. Where nothing
+ * comes (macOS), the clipboard's text is read and pasted the same way.
  */
-const Cited = Extension.create({
+function pasteAsPlainText(view: Editor["view"], pasted: { current: boolean }) {
+  pasted.current = false;
+  window.setTimeout(() => {
+    if (pasted.current || view.isDestroyed) return;
+    navigator.clipboard
+      ?.readText()
+      .then((text) => {
+        // The system's own paste may have come while the clipboard was read.
+        if (text && !pasted.current && !view.isDestroyed) view.pasteText(text);
+      })
+      .catch(() => {});
+  }, PLAIN_PASTE_WAIT_MS);
+}
+
+/**
+ * The quoted message under a reply keeps its `type="cite"`: it marks quoted
+ * history, which readers fold (here, Apple Mail, Thunderbird). The editor's
+ * quote had no such attribute, so the mark was gone once the text was
+ * changed. A quote made with the Quote button has none, as before.
+ */
+export const Cited = Extension.create({
   name: "cited",
   addGlobalAttributes() {
     return [
       {
         types: ["blockquote"],
         attributes: {
-          cited: {
+          cite: {
             default: false,
-            parseHTML: (element: HTMLElement) => element.getAttribute("type") === "cite",
-            renderHTML: (attributes: Record<string, unknown>) => (attributes.cited ? { type: "cite" } : {}),
+            parseHTML: (element: HTMLElement) => element.getAttribute("type")?.toLowerCase() === "cite",
+            renderHTML: (attributes: Record<string, unknown>) => (attributes.cite ? { type: "cite" } : {}),
           },
         },
       },
@@ -201,9 +223,8 @@ export function RichEditor({
   send.current = onSend;
   const images = useRef(onImages);
   images.current = onImages;
-  // The editor, for its own keys: they reach it before it is in a variable (see
-  // handleKeyDown), and the plain paste needs its commands (paste.ts).
-  const self = useRef<Editor | null>(null);
+  // Whether the system pasted since Cmd/Ctrl+Shift+V was pressed (see pasteAsPlainText).
+  const pasted = useRef(false);
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -231,23 +252,22 @@ export function RichEditor({
     editable: !disabled,
     autofocus: autofocus ? "start" : false,
     editorProps: {
-      // Send's keys (Cmd/Ctrl+Enter, with Shift and Done, unless changed) and
-      // the plain paste's (Cmd/Ctrl+Shift+V) before the editor's own: a line
-      // break would otherwise take Cmd/Ctrl+Enter.
-      handleKeyDown: (_view, event) => {
-        if (composing(event)) return false;
-        const command = commandOf(event, ["pasteText", "send", "sendDone"]);
-        if (command === null) return false;
-        if (command === "pasteText") {
-          if (self.current) void pasteFromClipboard(self.current);
-          return true;
+      // Send's keys (Cmd/Ctrl+Enter, with Shift and Done, unless changed) before the
+      // editor's own: a line break would otherwise take Cmd/Ctrl+Enter.
+      handleKeyDown: (view, event) => {
+        if (pressedNames(event).includes("Mod+Shift+V")) {
+          pasteAsPlainText(view, pasted);
+          return false;
         }
+        const command = commandOf(event, ["send", "sendDone"]);
+        if (command === null) return false;
         send.current(command === "sendDone");
         return true;
       },
       attributes: { class: "compose-body", "aria-label": t("Message"), role: "textbox", "aria-multiline": "true" },
       // Pasted images are stored first: the editor shows them once they are.
       handlePaste: (_view, event) => {
+        pasted.current = true;
         const files = [...(event.clipboardData?.files ?? [])].filter((file) => IMAGE_TYPES.includes(file.type));
         if (files.length === 0 || !images.current) return false;
         images.current(files);
@@ -256,7 +276,6 @@ export function RichEditor({
     },
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
   });
-  self.current = editor;
   const active = useEditorState({
     editor,
     selector: ({ editor }) => ({
@@ -283,22 +302,6 @@ export function RichEditor({
   useEffect(() => {
     if (editor) onEditor?.(editor);
   }, [editor, onEditor]);
-  // The Edit menu (macOS) takes ⌘⇧V itself for the plain paste: the word comes
-  // from Rust (menu.rs), and the page never sees that key.
-  useEffect(() => {
-    let stop: (() => void) | null = null;
-    void listen("paste-plain", () => {
-      // As a menu does for a text view, the one that has the focus: the key is
-      // taken whatever field the cursor is in, and the subject is not the text.
-      const editor = self.current;
-      if (editor?.view.hasFocus()) void pasteFromClipboard(editor);
-    })
-      .then((unlisten) => {
-        stop = unlisten;
-      })
-      .catch(() => undefined);
-    return () => stop?.();
-  }, []);
 
   if (!editor) return null;
   const chain = () => editor.chain().focus();
@@ -457,9 +460,8 @@ export function RichEditor({
               placeholder="https://…"
               aria-label={t("Link address")}
               onChange={(event) => setLinking(event.target.value)}
-              onCompositionEnd={compositionEnd}
               onKeyDown={(event) => {
-                if (composing(event.nativeEvent)) return;
+                if (composing(event)) return;
                 if (event.key === "Enter") {
                   event.preventDefault();
                   applyLink();

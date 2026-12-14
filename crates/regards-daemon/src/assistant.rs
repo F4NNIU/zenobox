@@ -30,7 +30,7 @@ const KEY: &str = "assistant/api-key";
 const WAIT: Duration = Duration::from_secs(120);
 /// A server on this computer lists its models at once, or is not there.
 const LOOK: Duration = Duration::from_millis(1500);
-/// The Messages API version Regards speaks.
+/// The Messages API version Zenobox speaks.
 const ANTHROPIC_VERSION: &str = "2023-06-01";
 /// Messages of a conversation looked at, the latest: more than are sent, as
 /// some may be left out.
@@ -343,9 +343,8 @@ pub(crate) async fn run(state: &State, params: AssistantParams) -> Result<Value,
                 all: params.all,
                 utc_offset_minutes: None,
             };
-            // The assistant runs for the app, so the reply may go out from any
-            // of the person's accounts.
-            let made = crate::compose::reply_with(state, reply, &text, None).await?;
+            // An agent's draft: never across accounts, and no offer (ADR-0012).
+            let made = crate::compose::reply_with(state, reply, &text, false).await?;
             Some(serde_json::from_value::<DraftView>(made).map_err(crate::session::internal)?)
         }
     };

@@ -12,7 +12,7 @@ import type { Note } from "../notes";
 import type { Signature } from "../signatures";
 import type { Template } from "../templates";
 import type { Invitation, InvitationAnswer } from "../invitations";
-import type { AgentAccess, AgentActivity, Hold } from "../agents";
+import type { AccessRequest, AgentAccess, AgentActivity, Hold } from "../agents";
 import { type Explanation, type Policy, type Screening, SECTIONS, type Section } from "../smart";
 import { type FixtureAccount, type FixtureMessage, ME, PERSONAL, WORK, addedAccount, fixtureMessages } from "./fixtures";
 import { forwardSubject, replySubject } from "./subject";
@@ -36,10 +36,18 @@ if (params.get("gmail") === "1" && accounts[0]) {
     if (message) labels.set(message.id, new Set(ids));
   };
   label("Re: Garden plot schedule", "Projects/Garden");
-  label("Your tickets: Zürich → Lugano, Sat 24 Oct", "Travel", "Receipts");
+  label("Your tickets: Zürich → Lugano, Sat 24 Oct", "Travel", "Receipts", "Projects/Garden");
   label("Your October statement is ready", "Receipts");
 }
 const drafts: Draft[] = [];
+/** The automatic copies a draft got and refused, as the store keeps them. */
+type MockAutoCopy = { kind: "cc" | "bcc"; address: string };
+type MockAutoCopyState = { added?: MockAutoCopy; declined: MockAutoCopy[] };
+const draftAutoCopy = new Map<number, MockAutoCopyState>();
+const sameCopy = (a: MockAutoCopy, b: MockAutoCopy) =>
+  a.kind === b.kind && a.address.toLowerCase() === b.address.toLowerCase();
+const copyStillThere = (mark: MockAutoCopy, draft: Draft) =>
+  draft[mark.kind].some((p) => p.address?.toLowerCase() === mark.address.toLowerCase());
 /** Images in drafts' text, by Content-ID. */
 const draftImages = new Map<string, { mime: string; data: string }>();
 const outbox: OutboxEntry[] = [];
@@ -103,7 +111,7 @@ if (params.get("sendfail") === "1" && accounts[0]) {
   };
   outbox.push(entry);
   window.setTimeout(() => {
-    Object.assign(entry, { state: "failed", last_error: "the server refused tomas@herrera-tiles.example (no such mailbox)" });
+    Object.assign(entry, { state: "failed", last_error: "the server refused the recipient tomas@herrera-tiles.example: the server said 550 5.1.1 no such mailbox" });
     changed();
   }, 2500);
 }
@@ -136,7 +144,7 @@ if (params.get("signin") === "1" && accounts[0]) {
       send_at: null,
       next_attempt_at: Date.now() + 60_000,
       attempts: 1,
-      last_error: "Microsoft needs you to sign in again",
+      last_error: "the sign-in with Microsoft has expired or was withdrawn; sign in again",
       executor: "device",
       needs_this_computer: true,
       waiting_for_sign_in: true,
@@ -356,6 +364,33 @@ function searchSamples(query: string, accountId: string | null, server = false) 
 }
 
 /** Sample agent sessions: the command line two hours ago, an assistant just now (one request refused), and a script during it. */
+/**
+ * `?access=1`: Claude Code asks for Triage on the first account, with its
+ * reason; answered here as the daemon would, opening never lowering one.
+ */
+const accessAnswers = new Map<number, "granted" | "declined">();
+function sampleAccessRequests(): AccessRequest[] {
+  const owner = accounts[0];
+  if (!owner || !params.get("access")) return [];
+  const started = Date.now() - 4 * 60_000;
+  return [
+    {
+      id: 1,
+      created_at: started,
+      expires_at: started + 24 * 3_600_000,
+      client: "mcp",
+      app: "Claude Code",
+      level: "triage",
+      address: owner.account.email,
+      account_id: owner.account.id,
+      reason: "Write five drafts for the newsletter, for you to check before anything goes.",
+      status: accessAnswers.has(1) ? (accessAnswers.get(1) as "granted" | "declined") : "pending",
+      decided_at: null,
+      granted: [],
+    },
+  ];
+}
+
 /** What an assistant asked for and waits for the person: a send (its draft is made here) and a bulk archive. */
 const holdDecisions = new Map<number, "approved" | "rejected">();
 let heldDraft: number | null = null;
@@ -784,9 +819,14 @@ function newDraftFor(accountId: string, fields: Partial<Draft>): Draft {
     ...fields,
   };
   // The account's automatic copy, unless that address is already a recipient.
-  const copy = (owner.account as { auto_copy?: { kind: "cc" | "bcc"; address: string } }).auto_copy;
-  const present = [...draft.to, ...draft.cc, ...draft.bcc].some((p) => p.address?.toLowerCase() === copy?.address.toLowerCase());
-  if (copy && !present) draft[copy.kind] = [...draft[copy.kind], { name: null, address: copy.address }];
+  const copy = (owner.account as { auto_copy?: MockAutoCopy }).auto_copy;
+  const state: MockAutoCopyState = { declined: [] };
+  const present = copy ? [...draft.to, ...draft.cc, ...draft.bcc].some((p) => p.address?.toLowerCase() === copy.address.toLowerCase()) : false;
+  if (copy && !present) {
+    draft[copy.kind] = [...draft[copy.kind], { name: null, address: copy.address }];
+    state.added = copy;
+  }
+  draftAutoCopy.set(draft.id, state);
   drafts.unshift(draft);
   changed();
   return draft;
@@ -1192,6 +1232,8 @@ function handle(cmd: string, args: Args): unknown {
       return null;
     case "badge_settings":
       return badgeChoices;
+    case "window_keep":
+      return null;
     case "set_badge_settings":
       badgeChoices = args.settings as typeof badgeChoices;
       return null;
@@ -1221,7 +1263,7 @@ function handle(cmd: string, args: Args): unknown {
       updateFound =
         params.get("updates") === "none"
           ? null
-          : { version: "0.2.0", url: "https://github.com/lucienPochon/zenobox/releases/tag/v0.2.0", published_at: null };
+          : { version: "0.2.0", url: "https://github.com/lucienPochon/regards/releases/tag/v0.2.0", published_at: null };
       return updateFound;
     case "update_open":
       return null;
@@ -1338,6 +1380,25 @@ function handle(cmd: string, args: Args): unknown {
       draft.attachments = [...draft.attachments, { id: nextId++, name: "Garden-rota.pdf", mime: "application/pdf", size: 48_000 }];
       changed();
       return { draft, refused: [] };
+    }
+    case "access_requests":
+      return { requests: sampleAccessRequests().filter((request) => request.status === "pending") };
+    case "access_grant":
+    case "access_decline": {
+      const request = sampleAccessRequests().find((one) => one.id === args.id);
+      if (!request || request.status !== "pending") throw new Error("this request is not waiting any more: it was answered, or expired");
+      const granting = cmd === "access_grant";
+      const ids = granting ? (args.accountIds as string[]) : [];
+      const rank: Record<AgentAccess, number> = { off: 0, read: 1, triage: 2, send: 3 };
+      for (const entry of accounts) {
+        const level = args.level as AgentAccess;
+        if (ids.includes(entry.account.id) && rank[entry.account.agent_access ?? "off"] < rank[level]) {
+          entry.account = { ...entry.account, agent_access: level };
+        }
+      }
+      accessAnswers.set(request.id, granting ? "granted" : "declined");
+      changed();
+      return { ...request, status: granting ? "granted" : "declined", decided_at: Date.now(), granted: ids };
     }
     case "hold_list":
       return { holds: sampleHolds().filter((hold) => !args.pending || hold.status === "pending") };
@@ -1750,12 +1811,21 @@ function handle(cmd: string, args: Args): unknown {
       const update = args.draft as Partial<Draft> & { id: number };
       const draft = draftById(update.id);
       Object.assign(draft, update, { updated_at: Date.now() });
+      const state = draftAutoCopy.get(draft.id) ?? { declined: [] };
+      // Taken out by hand, or moved to the other field: remember which copy,
+      // so no later account change adds it back in silence.
+      if (state.added && !copyStillThere(state.added, draft)) {
+        if (!state.declined.some((copy) => sameCopy(copy, state.added!))) state.declined.push(state.added);
+        state.added = undefined;
+      }
+      draftAutoCopy.set(draft.id, state);
       changed();
       return draft;
     }
     case "draft_delete": {
       const index = drafts.findIndex((d) => d.id === args.id);
       if (index !== -1) drafts.splice(index, 1);
+      draftAutoCopy.delete(args.id as number);
       changed();
       // As the daemon answers (#212); the preview keeps no way back.
       return { deleted: index !== -1, undo: null };
@@ -1912,15 +1982,15 @@ function handle(cmd: string, args: Args): unknown {
       // Another account's address moves the draft there, as the daemon does.
       const next = identities.find((i) => i.id === args.identityId);
       if (!next) throw new Error("There is no such address.");
-      // The automatic copy follows the account: the one it had goes, the
-      // new account's is put in, unless that address is a recipient already.
+      // The automatic copy follows the account: only the one this draft got
+      // from the old setting goes. A real Cc with the same address stays.
       const copyOf = (accountId: string) =>
-        (accounts.find((a) => a.account.id === accountId)?.account as
-          | { auto_copy?: { kind: "cc" | "bcc"; address: string } }
-          | undefined)?.auto_copy;
-      const had = copyOf(draft.account_id);
-      for (const field of ["cc", "bcc"] as const) {
-        draft[field] = draft[field].filter((p) => p.address?.toLowerCase() !== had?.address.toLowerCase());
+        (accounts.find((a) => a.account.id === accountId)?.account as { auto_copy?: MockAutoCopy } | undefined)?.auto_copy;
+      const state = draftAutoCopy.get(draft.id) ?? { declined: [] };
+      if (state.added) {
+        const had = state.added;
+        draft[had.kind] = draft[had.kind].filter((p) => p.address?.toLowerCase() !== had.address.toLowerCase());
+        state.added = undefined;
       }
       draft.account_id = next.account_id;
       const block = (signature: string) => (signature ? `\n\n${signature}` : "");
@@ -1929,11 +1999,17 @@ function handle(cmd: string, args: Args): unknown {
           ? draft.body.replace(block(old.signature), block(next.signature))
           : `${draft.body}${block(next.signature)}`;
       Object.assign(draft, { identity_id: next.id, from: { name: next.name, address: next.email }, body, updated_at: Date.now() });
+      // Declining one account's copy does not decide for another's: the new
+      // account's copy goes in unless it is one the person refused by hand.
       const has = copyOf(next.account_id);
-      const present = [...draft.to, ...draft.cc, ...draft.bcc].some(
-        (p) => p.address?.toLowerCase() === has?.address.toLowerCase(),
-      );
-      if (has && !present) draft[has.kind] = [...draft[has.kind], { name: null, address: has.address }];
+      if (has && !state.declined.some((copy) => sameCopy(copy, has))) {
+        const present = [...draft.to, ...draft.cc, ...draft.bcc].some((p) => p.address?.toLowerCase() === has.address.toLowerCase());
+        if (!present) {
+          draft[has.kind] = [...draft[has.kind], { name: null, address: has.address }];
+          state.added = has;
+        }
+      }
+      draftAutoCopy.set(draft.id, state);
       changed();
       return draft;
     }
@@ -2153,9 +2229,9 @@ mockIPC(
   { shouldMockEvents: true },
 );
 
-// Files dragged and dropped on the window, as the desktop sends them: regardsDropFiles() in the console
+// Files dragged and dropped on the window, as the desktop sends them: zenoboxDropFiles() in the console
 // (the drag shows for `holdMs`, then the drop). Paths never reach the page; the preview attaches by name.
-(window as unknown as { regardsDropFiles: (holdMs?: number) => void }).regardsDropFiles = (holdMs = 1200) => {
+(window as unknown as { zenoboxDropFiles: (holdMs?: number) => void }).zenoboxDropFiles = (holdMs = 1200) => {
   void emit("files_drag", { over: true });
   window.setTimeout(() => {
     void emit("files_drag", { over: false });
@@ -2163,9 +2239,9 @@ mockIPC(
   }, holdMs);
 };
 
-// A link opened while Zenobox runs, as the desktop sends it: regardsOpenLink("message:5") in the console.
-// A mailto: one too: regardsOpenLink("mailto:ada@example.org?subject=Hello").
-(window as unknown as { regardsOpenLink: (link: string) => void }).regardsOpenLink = (link) => {
+// A link opened while Zenobox runs, as the desktop sends it: zenoboxOpenLink("message:5") in the console.
+// A mailto: one too: zenoboxOpenLink("mailto:ada@example.org?subject=Hello").
+(window as unknown as { zenoboxOpenLink: (link: string) => void }).zenoboxOpenLink = (link) => {
   void emit("link_open", parseLink(link));
 };
 

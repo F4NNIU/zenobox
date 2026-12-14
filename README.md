@@ -26,6 +26,7 @@ Zenobox is a local-first, open-source email client for **Windows, macOS and Linu
 - **Zenobox 1.0 is fully local:** no Zenobox servers and no telemetry. Sending while the computer is off arrives in 1.1 ([ADR-0019](docs/adr/0019-send-while-off-in-1-1.md)).
 
 All architecture decisions are in [`docs/adr/`](docs/adr/README.md). Research is in [`docs/research/`](docs/research/README.md).
+A course in slides for contributors walks through the code itself, part by part: [`docs/course/`](docs/course/README.md).
 
 ## Build from source
 
@@ -44,8 +45,8 @@ cargo test --workspace
 Tests against a real IMAP server are opt-in. They run in CI against Dovecot in Docker; to run them locally, start the container from [`spikes/imap-trial`](spikes/imap-trial/README.md), then:
 
 ```sh
-REGARDS_TEST_IMAP=localhost:31993 REGARDS_TEST_IMAP_CA=/path/to/ca.pem \
-  cargo test -p zenobox-imap -p zenobox-daemon -- --ignored live_
+ZENOBOX_TEST_IMAP=localhost:31993 ZENOBOX_TEST_IMAP_CA=/path/to/ca.pem \
+  cargo test -p regards-imap -p regards-daemon -- --ignored live_
 ```
 
 Desktop app (development mode with hot reload):
@@ -60,7 +61,7 @@ npm run tauri dev
 
 To work on the interface without a mail server, run `npm run dev` and open <http://localhost:1420/preview.html> in a browser. It shows the app with made-up sample mail, and the actions work on that sample. Add `?accounts=2` for two accounts, `?accounts=0` for the first-run screen, `?theme=dark`, `?layout=single` to open messages in place of the list, `?sidebar=icons` for the folded sidebar, or `?screen=off` or `?screen=hold` for how new senders are shown. The preview is not part of the app build.
 
-Actions in the app change your real mailbox, and "Delete forever" is permanent. To try things safely, use the Dovecot container from [`spikes/imap-trial`](spikes/imap-trial/README.md): start the app with `REGARDS_DEV_EXTRA_CA=/path/to/ca.pem` (development builds only), then add an account on `localhost`, port `31993`, with any user name and the password `pass`.
+Actions in the app change your real mailbox, and "Delete forever" is permanent. To try things safely, use the Dovecot container from [`spikes/imap-trial`](spikes/imap-trial/README.md): start the app with `ZENOBOX_DEV_EXTRA_CA=/path/to/ca.pem` (development builds only), then add an account on `localhost`, port `31993`, with any user name and the password `pass`.
 
 ## Try the daemon
 
@@ -85,10 +86,10 @@ The CLI cannot add accounts: only the app may change accounts and credentials ([
 **Testing against a local server:** to try it against a local test server with its own CA, for example the Dovecot container from [`spikes/imap-trial`](spikes/imap-trial/README.md), point a **debug** build at the CA:
 
 ```sh
-REGARDS_DEV_EXTRA_CA=/path/to/ca.pem ZENOBOX_DATA_DIR=/tmp/zenobox-dev npm run tauri dev
+ZENOBOX_DEV_EXTRA_CA=/path/to/ca.pem ZENOBOX_DATA_DIR=/tmp/zenobox-dev npm run tauri dev
 ```
 
-Release builds ignore `REGARDS_DEV_EXTRA_CA`.
+Release builds ignore `ZENOBOX_DEV_EXTRA_CA`.
 
 **The desktop app owns the daemon it uses.** Only a daemon the app started itself can give it desktop access ([ADR-0006](docs/adr/0006-local-ipc-and-security.md)). When the app finds a daemon started some other way, for example by `zenobox daemon run`, it replaces it with its own. Closing the window leaves Zenobox in the tray (background mode, on by default), so mail keeps arriving and scheduled mail goes out; Quit stops the app and its daemon.
 
@@ -99,7 +100,7 @@ ZENOBOX_DATA_DIR=/tmp/zenobox-dev zenobox daemon run      # macOS / Linux
 $env:ZENOBOX_DATA_DIR="$env:TEMP\zenobox-dev"; zenobox daemon run   # Windows PowerShell
 ```
 
-Set `REGARDS_LOG=debug` for verbose daemon logs.
+Set `ZENOBOX_LOG=debug` for verbose daemon logs.
 
 `daemon status` exit codes: `0` running, `3` not running. `daemon run` exits with `4` when another daemon already owns the data directory.
 

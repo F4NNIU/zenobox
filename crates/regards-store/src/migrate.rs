@@ -55,9 +55,18 @@ const MIGRATIONS: &[M<'static>] = &[
     M::up(include_str!("../migrations/0044_calendar_method.sql")),
     M::up(include_str!("../migrations/0045_undo_outcome.sql")),
     M::up(include_str!("../migrations/0046_agent_sends.sql")),
+    // Kept although no code reads their columns any more: a released build
+    // applied them, and the progress kept in `user_version` counts positions,
+    // not names. Removing or reordering them would silently skip every later
+    // migration on a database written by that release.
     M::up(include_str!("../migrations/0047_mailbox_full_check.sql")),
     M::up(include_str!("../migrations/0048_mailbox_last_seen_exists.sql")),
     M::up(include_str!("../migrations/0049_mailbox_backfilled.sql")),
+    M::up(include_str!("../migrations/0050_forward_thread.sql")),
+    M::up(include_str!("../migrations/0051_awaits_target.sql")),
+    M::up(include_str!("../migrations/0052_draft_auto_copy.sql")),
+    M::up(include_str!("../migrations/0053_account_routes.sql")),
+    M::up(include_str!("../migrations/0054_access_requests.sql")),
 ];
 
 /// Backups kept before older ones are deleted.
@@ -126,6 +135,48 @@ mod tests {
     #[test]
     fn migrations_are_valid() {
         migrations().validate().unwrap();
+    }
+
+    #[test]
+    fn a_database_written_by_the_fork_release_still_gets_every_later_migration() {
+        // Zenobox 0.5.0-fork.1 ended on migrations 47-49 of its own. Progress is
+        // counted by position, so those three must keep their places: a release
+        // that swapped them for others left `user_version` at 49 and never ran
+        // what came after, which is a schema without `forward_thread`.
+        let temp = tempfile::tempdir().unwrap();
+        let backups = temp.path().join("backups");
+        let mut conn = Connection::open(temp.path().join("mail.db")).unwrap();
+        run(&Migrations::from_slice(&MIGRATIONS[..49]), &mut conn, &backups).unwrap();
+        let released: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(released, 49, "the release applied 49 migrations");
+        let later: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('drafts') WHERE name IN ('forward_thread', 'auto_copy_json')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(later, 0, "positions 47-49 are the fork's own, not these columns");
+
+        to_latest(&mut conn, &backups).unwrap();
+
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(version as usize, MIGRATIONS.len());
+        for (table, column) in [
+            ("drafts", "forward_thread"),
+            ("drafts", "auto_copy_json"),
+            ("messages", "awaits_target"),
+        ] {
+            let exists: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name = ?2",
+                    [table, column],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(exists, 1, "{table}.{column} arrives with the later migrations");
+        }
+        assert_eq!(std::fs::read_dir(&backups).unwrap().count(), 1, "backed up first");
     }
 
     #[test]

@@ -28,6 +28,14 @@ pub(crate) struct Gate {
 pub(crate) struct AppSeen {
     state: Arc<State>,
     id: u64,
+    name: String,
+}
+
+impl AppSeen {
+    /// The app, as it named itself (trimmed, cut short when long).
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
 }
 
 impl Drop for AppSeen {
@@ -63,10 +71,11 @@ impl Gate {
             .apps
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .push((id, name));
+            .push((id, name.clone()));
         Some(AppSeen {
             state: Arc::clone(state),
             id,
+            name,
         })
     }
 
@@ -103,7 +112,7 @@ impl Gate {
 
 /// What an agent is told while the switch is off.
 pub(crate) fn turned_off() -> RpcError {
-    RpcError::new(codes::FORBIDDEN, "agents are turned off in Regards (Settings › Agents)")
+    RpcError::new(codes::FORBIDDEN, "agents are turned off in Zenobox (Settings › Agents)")
 }
 
 fn view(state: &State) -> AgentsSettings {

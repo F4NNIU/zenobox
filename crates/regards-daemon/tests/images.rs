@@ -57,7 +57,7 @@ async fn an_image_in_the_text_is_kept_shown_back_and_sent_with_the_html() {
         .await
         .unwrap();
     let cid = pasted.content_id.clone();
-    assert!(cid.ends_with("@regards"));
+    assert!(cid.ends_with("@zenobox"));
     assert_eq!(pasted.draft.attachments[0].content_id.as_deref(), Some(cid.as_str()));
 
     // Only images, and not too big.

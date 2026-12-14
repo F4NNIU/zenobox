@@ -2,7 +2,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { clearFound, findRanges, markFound, reveal } from "./find";
 import { Icon } from "./icons";
 import { t } from "./i18n";
-import { composing, compositionEnd } from "./shortcuts";
+import { composing } from "./ime";
 
 /**
  * Find in the open message (its ⋯ menu, or Ctrl+Shift+F): how many matches
@@ -30,7 +30,7 @@ export function FindBar({
     const heard = (event: MessageEvent) => {
       const shown = frame.current;
       if (!shown || event.source !== shown.contentWindow) return;
-      const data = (event.data as { regardsMailFound?: Record<string, unknown> } | null)?.regardsMailFound;
+      const data = (event.data as { zenoboxMailFound?: Record<string, unknown> } | null)?.zenoboxMailFound;
       if (!data || typeof data.count !== "number" || typeof data.at !== "number") return;
       setFound({ count: data.count, at: data.at });
       if (data.count > 0 && typeof data.top === "number" && typeof data.bottom === "number") reveal(shown, data.top, data.bottom);
@@ -43,7 +43,7 @@ export function FindBar({
   useEffect(
     () => () => {
       clearFound();
-      frame.current?.contentWindow?.postMessage({ regardsMailFind: { query: "", step: 0 } }, "*");
+      frame.current?.contentWindow?.postMessage({ zenoboxMailFind: { query: "", step: 0 } }, "*");
     },
     [frame],
   );
@@ -66,7 +66,7 @@ export function FindBar({
     const window = frame.current?.contentWindow;
     if (window) {
       // Its frame's origin is its own (sandboxed): "*" is the only way to reach it.
-      window.postMessage({ regardsMailFind: { query: words, step: 0 } }, "*");
+      window.postMessage({ zenoboxMailFind: { query: words, step: 0 } }, "*");
       return;
     }
     ranges.current = text.current && words ? findRanges(text.current, words) : [];
@@ -77,7 +77,7 @@ export function FindBar({
     if (!query) return;
     const window = frame.current?.contentWindow;
     if (window) {
-      window.postMessage({ regardsMailFind: { query, step: by } }, "*");
+      window.postMessage({ zenoboxMailFind: { query, step: by } }, "*");
       return;
     }
     const all = ranges.current;
@@ -92,9 +92,8 @@ export function FindBar({
         placeholder={t("Find in this message")}
         aria-label={t("Find in this message")}
         onChange={(event) => search(event.target.value)}
-        onCompositionEnd={compositionEnd}
         onKeyDown={(event) => {
-          if (composing(event.nativeEvent)) return;
+          if (composing(event)) return;
           if (event.key === "Enter") {
             event.preventDefault();
             step(event.shiftKey ? -1 : 1);

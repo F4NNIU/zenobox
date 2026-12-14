@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { FR } from "./i18n-fr";
-import { ZH_CN } from "./i18n-zh-CN";
-import { spoken, t, tc, tn } from "./i18n";
-import { UNDONE, fromService } from "./i18n-daemon";
+import { ZH } from "./i18n-zh";
+import { type Entry, appLocale, simplifiedChinese, spoken, spokenTag, t, tc, tn } from "./i18n";
 import { setPrefs } from "./prefs";
 
-afterEach(() => setPrefs({ language: "en" }));
+/** The system's language as the window reports it, until the test ends. */
+const systemLanguage = (language: string) => Object.defineProperty(navigator, "language", { value: language, configurable: true });
+
+afterEach(() => {
+  setPrefs({ language: "en" });
+  // Back to jsdom's own (on Navigator's prototype).
+  delete (navigator as { language?: string }).language;
+});
 
 describe("the app's words", () => {
   it("are the English text until another language is chosen, with their names filled in", () => {
@@ -29,6 +35,20 @@ describe("the app's words", () => {
     expect(tn(1, "1 message selected", "{count} messages selected")).toBe("1 message sélectionné");
     expect(tn(3, "1 message selected", "{count} messages selected")).toBe("3 messages sélectionnés");
   });
+
+  it("are Simplified Chinese where chosen, English where the table has nothing", () => {
+    setPrefs({ language: "zh" });
+    expect(t("Mark read")).toBe("标为已读");
+    expect(t("Saved: “{name}” is in the sidebar", { name: "Receipts" })).toBe("已保存：“Receipts”已在侧边栏中");
+    expect(t("A sentence nobody translated")).toBe("A sentence nobody translated");
+  });
+
+  it("count as Chinese does: one form for every number", () => {
+    setPrefs({ language: "zh" });
+    expect(tn(0, "1 message selected", "{count} messages selected")).toBe("已选择 0 封邮件");
+    expect(tn(1, "1 message selected", "{count} messages selected")).toBe("已选择 1 封邮件");
+    expect(tn(1200, "1 message selected", "{count} messages selected")).toBe("已选择 1,200 封邮件");
+  });
 });
 
 describe("a word English uses for two things", () => {
@@ -37,84 +57,127 @@ describe("a word English uses for two things", () => {
     setPrefs({ language: "fr" });
     expect(tc("folder", "Archive")).toBe("Archives");
     expect(t("Archive")).toBe("Archiver");
+    setPrefs({ language: "zh" });
+    expect(tc("folder", "Archive")).toBe("归档");
+    expect(t("Archive")).toBe("归档");
   });
 });
 
+describe("the language like this computer", () => {
+  it("is French on a French system, in any country", () => {
+    setPrefs({ language: "system" });
+    systemLanguage("fr-CH");
+    expect(spoken()).toBe("fr");
+    expect(appLocale()).toBe("fr-CH");
+  });
+
+  it("is Chinese on a system in simplified characters, with its dates", () => {
+    setPrefs({ language: "system" });
+    for (const language of ["zh-CN", "zh-SG", "zh-Hans", "zh-Hans-HK", "zh"]) {
+      systemLanguage(language);
+      expect(spoken(), language).toBe("zh");
+      expect(appLocale(), language).toBe(language);
+      expect(spokenTag(), language).toBe("zh-CN");
+    }
+  });
+
+  it("is English on a system in traditional characters, or in another language", () => {
+    setPrefs({ language: "system" });
+    for (const language of ["zh-TW", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-CN", "en-GB", "de-CH", "ja-JP"]) {
+      systemLanguage(language);
+      expect(spoken(), language).toBe("en");
+    }
+  });
+
+  it("gives way to the one chosen: Chinese dates are mainland China's unless the system writes simplified Chinese", () => {
+    setPrefs({ language: "zh" });
+    systemLanguage("zh-TW");
+    expect(spoken()).toBe("zh");
+    expect(appLocale()).toBe("zh-CN");
+    systemLanguage("en-US");
+    expect(appLocale()).toBe("zh-CN");
+    systemLanguage("zh-SG");
+    expect(appLocale()).toBe("zh-SG");
+    setPrefs({ language: "en" });
+    systemLanguage("zh-CN");
+    expect(spoken()).toBe("en");
+    expect(appLocale()).toBe("en");
+  });
+
+  it("reads simplified Chinese from the locale's script and region", () => {
+    expect(simplifiedChinese("zh-CN")).toBe(true);
+    expect(simplifiedChinese("zh_CN")).toBe(true);
+    expect(simplifiedChinese("ZH-sg")).toBe(true);
+    expect(simplifiedChinese("zh-Hans-MO")).toBe(true);
+    expect(simplifiedChinese("zh-TW")).toBe(false);
+    expect(simplifiedChinese("zh-Hant")).toBe(false);
+    expect(simplifiedChinese("zu-ZA")).toBe(false);
+    expect(simplifiedChinese("")).toBe(false);
+  });
+});
+
+/** The `{name}`s of a text. */
+const names = (text: string) => new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]));
+const forms = (entry: Entry) => (typeof entry === "string" ? [entry] : [entry.one, entry.other]);
+
 describe("the French table", () => {
-  const names = (text: string) => new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]));
   it("keeps the names of the English text: each one, and no other", () => {
     for (const [english, french] of Object.entries(FR)) {
       const wanted = names(english);
-      for (const form of typeof french === "string" ? [french] : [french.one, french.other]) {
+      for (const form of forms(french)) {
         const used = names(form);
         for (const name of used) expect(wanted.has(name), `${english} → ${form}: {${name}}`).toBe(true);
         for (const name of wanted) if (name !== "count" || typeof french === "string") expect(used.has(name), `${english} → ${form}: no {${name}}`).toBe(true);
       }
     }
   });
+
+  it("says every text the app writes with t() or tn()", () => {
+    const sources: Record<string, string> = import.meta.glob(["./**/*.{ts,tsx}", "!./**/*.test.*", "!./i18n-fr.ts", "!./i18n-zh.ts"], {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    });
+    const missing: string[] = [];
+    for (const [file, source] of Object.entries(sources)) {
+      // Code only: an example in a comment is not something the app shows.
+      const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+      const texts = [
+        ...[...code.matchAll(/\bt\(\s*"((?:[^"\\]|\\.)*)"/g)].map((match) => match[1]),
+        // tn(count, one, other): the table keys it by `other`.
+        ...[...code.matchAll(/\btn\([^,()]+,\s*"(?:[^"\\]|\\.)*",\s*"((?:[^"\\]|\\.)*)"/g)].map((match) => match[1]),
+      ];
+      for (const text of texts) {
+        const english = JSON.parse(`"${text}"`) as string;
+        if (!(english in FR)) missing.push(`${file}: ${english}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
 });
 
 describe("the Chinese table", () => {
-  const names = (text: string) => new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]));
-  it("keeps the names of the English text: each one, and no other", () => {
-    for (const [english, chinese] of Object.entries(ZH_CN)) {
-      const wanted = names(english);
-      for (const form of typeof chinese === "string" ? [chinese] : [chinese.one, chinese.other]) {
-        const used = names(form);
-        for (const name of used) expect(wanted.has(name), `${english} → ${form}: {${name}}`).toBe(true);
-        for (const name of wanted) if (name !== "count" || typeof chinese === "string") expect(used.has(name), `${english} → ${form}: no {${name}}`).toBe(true);
+  it("says every text the French table says, and no other", () => {
+    expect(Object.keys(ZH).sort()).toEqual(Object.keys(FR).sort());
+  });
+
+  it("keeps exactly the names of the English text, {count} too", () => {
+    for (const [english, chinese] of Object.entries(ZH)) {
+      for (const form of forms(chinese)) {
+        expect([...names(form)].sort(), `${english} → ${form}`).toEqual([...names(english)].sort());
       }
     }
   });
 
-  it("has every key the French table has, and no others, so neither silently falls back", () => {
-    expect(Object.keys(ZH_CN).sort()).toEqual(Object.keys(FR).sort());
-  });
-
-  it("speaks Chinese: one form for every count, and English where a word is missing", () => {
-    setPrefs({ language: "zh-CN" });
-    expect(t("Mark read")).toBe("标为已读");
-    expect(tc("folder", "Archive")).toBe("归档");
-    expect(t("Archive")).toBe("归档");
-    expect(tn(1, "1 message", "{count} messages")).toBe("1 封邮件");
-    expect(tn(3, "1 message", "{count} messages")).toBe("3 封邮件");
-    expect(t("A sentence nobody translated")).toBe("A sentence nobody translated");
-  });
-
-  it("says what the background service writes", () => {
-    setPrefs({ language: "zh-CN" });
-    for (const word of UNDONE) expect(fromService(word), word).not.toBe(word);
-    for (const said of [
-      "Moved to Receipts",
-      "Marked 3 messages read",
-      "Flagged 2 messages",
-      "Send “Plans” to Ada and Bob",
-      "Archive 1 message",
-      "Archived (3 messages)",
-    ]) {
-      expect(fromService(said), said).not.toBe(said);
-    }
-  });
-
-  it("is the system's language when it speaks Simplified Chinese, not Traditional", () => {
-    const use = (tag: string) => Object.defineProperty(window.navigator, "language", { value: tag, configurable: true });
-    const original = Object.getOwnPropertyDescriptor(window.navigator, "language");
-    try {
-      setPrefs({ language: "system" });
-      for (const [tag, wanted] of [
-        ["zh-CN", "zh-CN"],
-        ["zh-Hans-CN", "zh-CN"],
-        ["zh-SG", "zh-CN"],
-        ["zh-TW", "en"],
-        ["zh-HK", "en"],
-        ["zh-Hant-TW", "en"],
-      ] as const) {
-        use(tag);
-        expect(spoken(), tag).toBe(wanted);
+  it("is written in Chinese, with Chinese punctuation", () => {
+    for (const [english, chinese] of Object.entries(ZH)) {
+      for (const form of forms(chinese)) {
+        // No ASCII sentence punctuation right after a Chinese character.
+        expect(form, english).not.toMatch(/[一-鿿][,;!?]/);
+        expect(form, english).not.toMatch(/[一-鿿]:(?!\/)/);
+        // No space between two Chinese characters.
+        expect(form, english).not.toMatch(/[一-鿿] [一-鿿]/);
       }
-    } finally {
-      if (original) Object.defineProperty(window.navigator, "language", original);
-      else delete (window.navigator as unknown as { language?: string }).language;
     }
   });
 });
