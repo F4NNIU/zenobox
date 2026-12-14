@@ -19,34 +19,34 @@ const read = (...parts) => readFileSync(join(here, ...parts), "utf8");
 
 // The site's address: SITE_URL when given, else the Vercel project's
 // production domain (set by Vercel during its builds), else the default.
-const DEFAULT_SITE = "https://regards-two.vercel.app";
+const DEFAULT_SITE = "https://zenobox-two.vercel.app";
 const onVercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 const site = (process.env.SITE_URL || (onVercel ? `https://${onVercel}` : DEFAULT_SITE)).replace(/\/$/, "");
-const releases = "https://github.com/lucienPochon/regards/releases/latest";
+const releases = "https://github.com/F4NNIU/zenobox/releases/latest";
 const version = readFileSync(join(here, "..", "Cargo.toml"), "utf8")
   .match(/\[workspace\.package\][^[]*?^version = "([^"]+)"/ms)?.[1];
 if (!version) throw new Error("no workspace version in Cargo.toml");
 
 // The installers of this version, as the release workflow names them.
 const files = {
-  dl_windows: `Regards_${version}_x64-setup.exe`,
-  dl_mac_arm: `Regards_${version}_aarch64.dmg`,
-  dl_mac_intel: `Regards_${version}_x64.dmg`,
-  dl_deb: `Regards_${version}_amd64.deb`,
-  dl_rpm: `Regards-${version}-1.x86_64.rpm`,
-  dl_appimage: `Regards_${version}_amd64.AppImage`,
+  dl_windows: `Zenobox_${version}_x64-setup.exe`,
+  dl_mac_arm: `Zenobox_${version}_aarch64.dmg`,
+  dl_mac_intel: `Zenobox_${version}_x64.dmg`,
+  dl_deb: `Zenobox_${version}_amd64.deb`,
+  dl_rpm: `Zenobox-${version}-1.x86_64.rpm`,
+  dl_appimage: `Zenobox_${version}_amd64.AppImage`,
 };
 // The ARM64 ones, which releases up to 0.3.0 do not have: their links are
 // left out of the page ({{…_off}}) until the release that has them is out.
 const armFiles = {
-  dl_windows_arm: `Regards_${version}_arm64-setup.exe`,
-  dl_deb_arm: `Regards_${version}_arm64.deb`,
-  dl_rpm_arm: `Regards-${version}-1.aarch64.rpm`,
-  dl_appimage_arm: `Regards_${version}_aarch64.AppImage`,
+  dl_windows_arm: `Zenobox_${version}_arm64-setup.exe`,
+  dl_deb_arm: `Zenobox_${version}_arm64.deb`,
+  dl_rpm_arm: `Zenobox-${version}-1.aarch64.rpm`,
+  dl_appimage_arm: `Zenobox_${version}_aarch64.AppImage`,
 };
 /** The file's own address when GitHub has it (it answers with a redirect to the file), else the releases page. */
 async function download(name) {
-  const url = `https://github.com/lucienPochon/regards/releases/download/v${version}/${name}`;
+  const url = `https://github.com/F4NNIU/zenobox/releases/download/v${version}/${name}`;
   try {
     const answer = await fetch(url, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(8000) });
     if (answer.status === 302 || answer.ok) return url;
@@ -177,7 +177,7 @@ for (const lang of ["en", "fr"]) {
       `<header class="phead"><div class="wrap"><span class="kick">${escape(text.kicker)} · <time datetime="${post.date}">${day(post.date, lang)}</time></span>` +
       `<h1>${text.heading}</h1><p>${escape(text.description)}</p></div></header>\n` +
       `<article class="post">\n${body}\n<p class="back"><a href="{{blog}}">${escape(w.all_posts)}</a></p>\n</article>`;
-    blogPage(lang, `blog/${post.slug}/`, 2, `${text.title} · Regards`, text.description, content);
+    blogPage(lang, `blog/${post.slug}/`, 2, `${text.title} · Zenobox`, text.description, content);
   }
   const cards = posts
     .map(
@@ -203,4 +203,4 @@ for (const lang of ["en", "fr"]) {
 cpSync(join(here, "assets"), join(out, "assets"), { recursive: true });
 // GitHub Pages: serve the files as they are.
 writeFileSync(join(out, ".nojekyll"), "");
-console.log(`Regards ${version}, for ${site}`);
+console.log(`Zenobox ${version}, for ${site}`);
