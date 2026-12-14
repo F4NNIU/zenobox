@@ -259,6 +259,10 @@ jobs:
       - name: The Mac app is signed, ad hoc
         if: runner.os == 'macOS'
         run: |
-          app="target/${{ matrix.target }}/release/bundle/macos/Regards.app"
+          # Match the bundle by extension: the product name is Zenobox here,
+          # but upstream's CI hardcodes "Regards.app". Don't repeat that trap.
+          apps=(target/${{ matrix.target }}/release/bundle/macos/*.app)
+          app="${apps[0]}"
+          [ -d "$app" ] || { echo "::error::no .app bundle found"; exit 1; }
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign --display --verbose=2 "$app" 2>&1 | grep -i "Signature=adhoc"
