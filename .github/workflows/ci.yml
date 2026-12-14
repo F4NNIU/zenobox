@@ -101,8 +101,8 @@ jobs:
           cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
       - name: Live tests
         env:
-          REGARDS_TEST_IMAP: localhost:31993
-          REGARDS_TEST_IMAP_CA: ${{ runner.temp }}/tls/ca.pem
+          ZENOBOX_TEST_IMAP: localhost:31993
+          ZENOBOX_TEST_IMAP_CA: ${{ runner.temp }}/tls/ca.pem
         run: cargo test -p regards-imap -p regards-daemon -- --ignored live_
 
   frontend:

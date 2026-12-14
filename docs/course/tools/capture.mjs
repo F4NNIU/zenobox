@@ -89,7 +89,19 @@ for (const w of wanted) {
   const q = new URLSearchParams(params);
   if (stop.steps?.length) q.set("do", stop.steps.join("|"));
   const prefs = JSON.stringify({ language: "en", ...(stop.prefs || {}) });
-  await evalJs(`(() => { localStorage.clear(); localStorage.setItem("zenobox.prefs", ${JSON.stringify(prefs)}); return 1; })()`);
+  // The preferences go in as a value, never built into the expression: what
+  // is put in code comes from a file, and that is worth not doing (CodeQL).
+  const page = await s("Runtime.evaluate", { expression: "window" });
+  await s("Runtime.callFunctionOn", {
+    objectId: page.result.objectId,
+    functionDeclaration: `function (prefs) {
+      localStorage.clear();
+      localStorage.setItem("zenobox.prefs", prefs);
+      return 1;
+    }`,
+    arguments: [{ value: prefs }],
+    returnByValue: true,
+  });
   await s("Page.navigate", { url: `${BASE}/preview.html?${q}` });
   await sleep((stop.steps || []).reduce((t, st) => t + (st.startsWith("wait:") ? +st.slice(5) : 150), 0) + 2500);
   await evalJs(`(() => { const st = document.createElement("style"); st.textContent = ".tour-launch, .tour { display: none !important }"; document.head.appendChild(st); return 1; })()`);

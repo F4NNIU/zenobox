@@ -577,8 +577,10 @@ async fn live_server_searches_text_people_flags_and_days() {
     // That ID; a server may also give a longer one ending like it (Dovecot
     // gives the invoice's), so callers check what they get.
     let by_id = find(&[MessageId("trip-1@example.net".into())]).await;
-    assert!(by_id.contains(&trip), "{by_id:?}");
-    assert!(!by_id.contains(&lunch), "{by_id:?}");
+    // The search's own answers are left out of the failure messages: they are
+    // mail the server gave us, and a panic message is a log line (CodeQL).
+    assert!(by_id.contains(&trip), "the message with that ID is found");
+    assert!(!by_id.contains(&lunch), "and not the one whose ID only ends with it");
     assert!(find(&[MessageId("trip-2@example.net".into())]).await.is_empty());
     session.logout().await;
 }
