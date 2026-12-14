@@ -1,4 +1,4 @@
--- mail.db migration 49: what happened to a draft's automatic copy. JSON with
+-- mail.db migration 52: what happened to a draft's automatic copy. JSON with
 -- "added" (the copy actually put in, taken back on a later move) and
 -- "declined" (copies the person removed by hand, never added back silently).
 -- NULL: the empty state. Keeping the added copy means a real recipient with

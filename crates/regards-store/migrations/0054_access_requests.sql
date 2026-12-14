@@ -1,4 +1,4 @@
--- mail.db migration 51: an agent asks for access (ADR-0012 §2). Every
+-- mail.db migration 54: an agent asks for access (ADR-0012 §2). Every
 -- account is closed to agents until its owner opens it; an agent that finds
 -- none open can ask, and the person answers in the app: they choose which
 -- accounts to open, at what level, or decline. After a day it expires.

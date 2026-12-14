@@ -80,6 +80,17 @@ git diff --numstat "$BASE" HEAD -- <file>
 
 If it is empty, the file can be taken wholesale. If not, merge by hand.
 
+### Database migrations are positions, not names
+
+`crates/regards-store/src/migrate.rs` lists every migration in order, and `rusqlite_migration` records progress in SQLite's `user_version` as a **count**, not a checksum. A released build that applied N migrations leaves `user_version = N`, and the next build runs only what sits after position N.
+
+So a sync that brings upstream migrations under numbers already used by a release is the most dangerous kind of conflict here:
+
+- **Never** renumber, remove, or reorder a migration that a released build has applied. Every later migration would be skipped on those databases, and the app would fail later on a missing column instead of at startup.
+- Renumber only the **incoming** upstream ones to the next free numbers, and append them after the fork's last one.
+- A migration no code reads any more still stays in the list (as `0047`-`0049` do after the sync optimizations were dropped), with a comment saying why: the positions are load-bearing.
+- Cover the upgrade with a test that builds a database from the released prefix and asserts the later columns arrive — see `a_database_written_by_the_fork_release_still_gets_every_later_migration`.
+
 ## Local gate before pushing
 
 [`CONTRIBUTING.md`](../CONTRIBUTING.md) documents the checks. In practice, run before every push:
