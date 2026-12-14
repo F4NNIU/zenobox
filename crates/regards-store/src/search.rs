@@ -794,6 +794,28 @@ mod tests {
         assert_eq!(find(&store, "subject:分词").await, ["关于中文分词的实现"]);
         assert_eq!(find(&store, "张伟").await, ["关于中文分词的实现"]);
         assert_eq!(find(&store, "garden").await, ["Garden plot"], "English still works");
+        assert_eq!(find(&store, "\"中文分词\"").await, ["关于中文分词的实现"]);
+    }
+
+    #[tokio::test]
+    async fn a_chinese_phrase_keeps_the_order_of_its_pairs() {
+        let (_temp, store, [inbox, ..]) = store().await;
+        store
+            .write(move |tx| {
+                messages::upsert(
+                    tx,
+                    inbox,
+                    &[
+                        mail(1, "语言模型", person("A", "a@example.org"), 1_000),
+                        mail(2, "模型语言", person("B", "b@example.org"), 2_000),
+                    ],
+                )
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(find(&store, "\"语言模型\"").await, ["语言模型"]);
+        assert_eq!(find(&store, "\"模型语言\"").await, ["模型语言"]);
     }
 
     #[tokio::test]
@@ -1153,7 +1175,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_new_schema_rebuilds_the_index_while_search_goes_on() {
-        // As an older Regards left it: messages, and an index of another version.
+        // As an older Zenobox left it: messages, and an index of another version.
         let temp = tempfile::tempdir().unwrap();
         let dirs = DataDirs::at(temp.path());
         {

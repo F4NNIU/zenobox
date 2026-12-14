@@ -1047,6 +1047,7 @@ fn plan_moves(tx: &rusqlite::Transaction<'_>, requests: &[(i64, i64)], now: i64)
     let mut groups: BTreeMap<(i64, i64), BTreeSet<u32>> = BTreeMap::new();
     let mut inverse = Vec::new();
     let mut moved = 0;
+    let mut waiting = 0;
     let mut accounts = BTreeSet::new();
     for (id, target) in requests {
         let message = messages::get(tx, *id)?
@@ -1071,6 +1072,12 @@ fn plan_moves(tx: &rusqlite::Transaction<'_>, requests: &[(i64, i64)], now: i64)
         if shown_in == *target {
             continue;
         }
+        // Moved by the server without a new UID: nothing to move until its
+        // target's sync brings it. The others of a batch go on without it.
+        if messages::awaits_target(tx, *id)? {
+            waiting += 1;
+            continue;
+        }
         inverse.push((*id, shown_in));
         moved += 1;
         accounts.insert(source.account_id.clone());
@@ -1086,6 +1093,11 @@ fn plan_moves(tx: &rusqlite::Transaction<'_>, requests: &[(i64, i64)], now: i64)
             .entry((message.mailbox_id, *target))
             .or_default()
             .insert(message.uid);
+    }
+    if moved == 0 && waiting > 0 {
+        return Err(StoreError::Conflict(
+            "This message is still being moved. Try again in a moment.".into(),
+        ));
     }
     for ((source, target), uids) in groups {
         let mailbox =
@@ -1266,9 +1278,6 @@ mod tests {
             uid_next: None,
             highest_modseq: None,
             synced_at: None,
-            last_full_check_at: None,
-            last_seen_exists: None,
-            backfilled_validity: None,
         }
     }
 
@@ -1345,8 +1354,6 @@ mod tests {
                             uid_next: None,
                             highest_modseq: None,
                             synced_at: 0,
-                            last_full_check_at: None,
-                            last_seen_exists: 0,
                         },
                     )?;
                 }
@@ -1377,6 +1384,30 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_batch_moves_on_without_a_message_still_being_moved() {
+        let temp = tempfile::tempdir().unwrap();
+        let (store, inbox, archive, message) = inbox_and_archive(&temp).await;
+        store
+            .write(move |tx| {
+                // Moved to the archive without a new UID: it waits there.
+                plan_moves(tx, &[(message, archive)], 10)?;
+                messages::complete_move(tx, inbox, archive, &[1], None)?;
+                messages::upsert(tx, archive, &[seen_on_server(3, "c@x")])?;
+                let other = messages::by_uids(tx, archive, &[3])?[0].id;
+
+                // Both selected and moved back: the other one goes, the waiting one stays.
+                let (count, inverse, _) = plan_moves(tx, &[(message, inbox), (other, inbox)], 20)?;
+                assert_eq!(count, 1);
+                assert_eq!(inverse, [(other, archive)]);
+                assert_eq!(messages::get(tx, other)?.unwrap().moving_to, Some(inbox));
+                assert!(messages::awaits_target(tx, message)?);
+                Ok(())
+            })
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
     async fn undo_finds_a_message_the_server_moved_without_saying_where_to() {
         let temp = tempfile::tempdir().unwrap();
         let (store, inbox, archive, message) = inbox_and_archive(&temp).await;
@@ -1395,11 +1426,8 @@ mod tests {
         assert_eq!(inverse, [(message, inbox)]);
         assert_eq!(moved, [(message, "a@x".to_owned(), archive)]);
 
-        // The server moves it and gives no new UID (no COPYUID): the row stays
-        // where it is, shown in the folder it is on its way to, until that
-        // folder's sync brings its twin in — deleting it right away would lose
-        // it for good on servers whose UIDNEXT does not count the copies they
-        // make, so the folder's sync never fetches the new UID.
+        // The server moves it and gives no new UID (no COPYUID): the row
+        // waits in the archive until the archive's sync brings it as a new one.
         let renumbered = store
             .write(move |tx| {
                 assert_eq!(
@@ -1408,17 +1436,18 @@ mod tests {
                     "while it is still here"
                 );
                 messages::complete_move(tx, inbox, archive, &[1], None)?;
-                assert_eq!(
-                    message_now(tx, message, &moved)?,
-                    Some(message),
-                    "it waits for its twin"
-                );
-                // The archive's sync brings the twin in, and the row that
-                // waited is swept: the folder holds the message once.
+                assert_eq!(message_now(tx, message, &moved)?, Some(message), "waiting there");
+                // Nothing of it is left in the inbox to move back yet.
+                assert!(matches!(
+                    plan_moves(tx, &[(message, inbox)], 15),
+                    Err(StoreError::Conflict(_))
+                ));
                 messages::upsert(tx, archive, &[seen_on_server(7, "a@x")])?;
-                messages::settle_moves(tx, archive)?;
                 let renumbered = messages::by_uids(tx, archive, &[7])?[0].id;
                 assert_ne!(renumbered, message);
+                assert_eq!(message_now(tx, message, &moved)?, Some(renumbered));
+                // Another message stored meanwhile is not it.
+                messages::upsert(tx, inbox, &[seen_on_server(2, "b@x")])?;
                 assert_eq!(message_now(tx, message, &moved)?, Some(renumbered));
 
                 // Undo then moves that one back to the inbox.

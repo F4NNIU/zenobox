@@ -19,9 +19,10 @@ import { type Anchor, anchorOf } from "./Menu";
 import { accountColour, usePrefs } from "./prefs";
 import type { Opened } from "./recent-opened";
 import { SEARCH_CHIPS, hasTerm, toggleTerm } from "./search";
-import { composing, compositionEnd, useShortcuts, withKey } from "./shortcuts";
+import { useShortcuts, withKey } from "./shortcuts";
 import { DRAG_TYPE, type DragPayload } from "./Sidebar";
 import { t, tn } from "./i18n";
+import { composing } from "./ime";
 import { Select } from "./SettingsControls";
 
 /** "Someday" in the daemon: no time to come back (regards_store::marks::SOMEDAY). */
@@ -29,6 +30,8 @@ const SOMEDAY = 32_503_680_000_000;
 
 /** When the list is this close to its end, the next page is fetched. */
 const PREFETCH_PX = 800;
+/** Gmail labels a row shows before its subject; more are counted ("+2"), named on hover. */
+const ROW_LABELS = 2;
 
 /** The top of a list: its name on two lines (with a menu when it has one), and buttons on the right. */
 export function ListHeader({
@@ -475,10 +478,6 @@ export function MessageList({
     const actions = actionsFor([item]);
     const snoozedUntil = item.snoozed_until !== null && item.snoozed_until < SOMEDAY ? item.snoozed_until : null;
     const labels = labelsOf?.(item) ?? [];
-    const rowLabels = labels.slice(0, 3);
-    const moreLabels = labels.length - rowLabels.length;
-    // The labels trail the subject when there's no preview line to trail.
-    const labelsInSubject = mode !== "split" || prefs.previewLines === 0;
     const button = (action: Action, size: number, className: string) => (
       <button
         key={action.id}
@@ -540,24 +539,38 @@ export function MessageList({
             <Avatar person={correspondent(item, own)} size="sm" colour={accountColour(prefs, item.accountId)} />
           </span>
           <span className="from">{who(item, own)}</span>
-          <span className="subject">
+          <span className={labels.length > 0 ? "subject with-labels" : "subject"}>
             {item.pinned && <Icon name="pinFilled" size={13} className="pinned" />}
             {item.muted && (
               <span className="muted-mark" title={t("Muted: new mail here tells of nothing")}>
                 <Icon name="bellOff" size={13} />
               </span>
             )}
-            {item.subject || t("(no subject)")}
-            {labelsInSubject &&
-              rowLabels.map((label) => (
-                <span key={label.id} className="label-chip" title={label.name}>
-                  {label.name}
+            {labels.length > 0 ? (
+              <>
+                {/* The labels give way to the subject: two at most, then how many more, each name cut short if need be. */}
+                <span className="label-chips">
+                  {labels.slice(0, ROW_LABELS).map((label) => (
+                    <span key={label.id} className="label-chip" title={label.name}>
+                      {label.name}
+                    </span>
+                  ))}
+                  {labels.length > ROW_LABELS && (
+                    <span
+                      className="label-chip more"
+                      title={labels
+                        .slice(ROW_LABELS)
+                        .map((label) => label.name)
+                        .join(", ")}
+                    >
+                      +{labels.length - ROW_LABELS}
+                    </span>
+                  )}
                 </span>
-              ))}
-            {labelsInSubject && moreLabels > 0 && (
-              <span className="label-chip more" title={labels.map((label) => label.name).join(", ")}>
-                +{moreLabels}
-              </span>
+                <span className="subject-text">{item.subject || t("(no subject)")}</span>
+              </>
+            ) : (
+              item.subject || t("(no subject)")
             )}
           </span>
           <span className="marks">
@@ -586,22 +599,7 @@ export function MessageList({
           ) : (
             <span className="date">{listDate(item.received_at)}</span>
           )}
-          {mode === "split" && !screen && (item.preview || labels.length > 0) && (
-            // The row's Gmail labels trail its preview: the text gives way, they stay.
-            <span className="preview">
-              {item.preview && <span className="preview-text">{item.preview}</span>}
-              {rowLabels.map((label) => (
-                <span key={label.id} className="label-chip" title={label.name}>
-                  {label.name}
-                </span>
-              ))}
-              {moreLabels > 0 && (
-                <span className="label-chip more" title={labels.map((label) => label.name).join(", ")}>
-                  +{moreLabels}
-                </span>
-              )}
-            </span>
-          )}
+          {mode === "split" && item.preview && !screen && <span className="preview">{item.preview}</span>}
         </button>
         {screen && screener && (
           // A new sender: let them in (People), or block them (their mail goes to Junk).
@@ -1069,9 +1067,8 @@ function SearchBar({
           aria-label={t("Search mail")}
           spellCheck={false}
           onChange={(event) => onQuery(event.target.value)}
-          onCompositionEnd={compositionEnd}
           onKeyDown={(event) => {
-            if (composing(event.nativeEvent)) return;
+            if (composing(event)) return;
             if (event.key === "Escape") {
               event.preventDefault();
               event.stopPropagation();
@@ -1311,6 +1308,6 @@ function correspondent(item: ListItem, own: ReadonlySet<string>) {
 /** "Lena Okafor", or for mail one sent, "to Lena Okafor, Bob" (summaries carry the first three). */
 function who(item: ListItem, own: ReadonlySet<string>): string {
   if (!mine(item, own) || item.to.length === 0) return personName(item.from);
-  const named = peopleShort(item.to.slice(0, 2));
-  return `to ${named}${item.to.length > 2 ? " and others" : ""}`;
+  const people = peopleShort(item.to.slice(0, 2));
+  return item.to.length > 2 ? t("to {people} and others", { people }) : t("to {people}", { people });
 }

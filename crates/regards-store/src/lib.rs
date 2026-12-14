@@ -1,4 +1,4 @@
-//! Local storage for one Regards data directory (ADR-0008).
+//! Local storage for one Zenobox data directory (ADR-0008).
 //!
 //! - **`mail.db`:** SQLite in WAL mode with foreign keys on, migrated to the
 //!   latest schema when opened.
@@ -13,6 +13,7 @@
 //!
 //! The daemon is the only process that opens the database (ADR-0005).
 
+pub mod access_requests;
 pub mod accounts;
 pub mod agent_sends;
 pub mod arrivals;
@@ -33,6 +34,7 @@ pub mod notices;
 pub mod operations;
 pub mod outbox;
 pub mod people;
+pub mod routes;
 pub mod saved_searches;
 pub mod search;
 pub mod settings;
@@ -62,7 +64,7 @@ pub enum StoreError {
     Sqlite(#[from] rusqlite::Error),
     #[error("database migration failed: {0}")]
     Migration(#[from] rusqlite_migration::Error),
-    #[error("the database was created by a newer version of Regards; update Regards to open it")]
+    #[error("the database was created by a newer version of Zenobox; update Zenobox to open it")]
     TooNew,
     #[error("could not access the data directory: {0}")]
     Io(#[from] std::io::Error),

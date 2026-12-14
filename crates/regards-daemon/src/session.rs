@@ -1,9 +1,9 @@
 //! One client connection: handshake, then request dispatch.
 
 use crate::{
-    State, access, accounts, actions, agents, assistant, attachments, audit, compose, context, discover, draft_sync,
-    erase, folders, holds, identities, invitations, labels, mail, notes, notices, oauth, people, prefetch, queue,
-    saved, scheduler, signatures, smart, templates, unsubscribe, voice,
+    State, access, access_requests, accounts, actions, agents, assistant, attachments, audit, compose, context,
+    discover, draft_sync, erase, folders, holds, identities, invitations, labels, mail, notes, notices, oauth, people,
+    prefetch, queue, routes, saved, scheduler, signatures, smart, templates, unsubscribe, voice,
 };
 use regards_core::agents::Access;
 use regards_core::build_info::{BUILD_ID, VERSION};
@@ -155,7 +155,7 @@ async fn kicked(kick: &mut Option<watch::Receiver<u64>>) {
 impl Session {
     async fn handle(&mut self, value: Value) -> Response {
         let id = value.get("id").and_then(Value::as_u64);
-        let request: Request = match serde_json::from_value(value) {
+        let mut request: Request = match serde_json::from_value(value) {
             Ok(request) => request,
             Err(error) => {
                 return Response::failure(
@@ -171,12 +171,19 @@ impl Session {
             );
         }
         let started = Instant::now();
-        let outcome = match self.agent_session {
-            Some(_) => match self.limits.take(&request.method) {
-                Ok(()) => self.dispatch(&request).await,
-                Err(refused) => Err(refused),
-            },
-            None => self.dispatch(&request).await,
+        let outcome = if has_private_key(&request.params) {
+            // Not even kept as asked: the window reads parameters back (held
+            // actions, an agent's activity) with a serde_json that acts on them.
+            request.params = json!({ "refused": PRIVATE_KEY_REFUSED });
+            Err(RpcError::new(codes::INVALID_PARAMS, PRIVATE_KEY_REFUSED))
+        } else {
+            match self.agent_session {
+                Some(_) => match self.limits.take(&request.method) {
+                    Ok(()) => self.dispatch(&request).await,
+                    Err(refused) => Err(refused),
+                },
+                None => self.dispatch(&request).await,
+            }
         };
         // Everything an agent asks, but the handshake, is kept (ADR-0012 §4).
         if let (Some(session), Some(client)) = (&self.agent_session, self.client)
@@ -298,6 +305,32 @@ impl Session {
                 self.require_ui()?;
                 holds::reject(&self.state, params(request)?).await
             }
+            methods::ACCESS_ASK => {
+                if self.is_ui() {
+                    return Err(RpcError::new(
+                        codes::FORBIDDEN,
+                        "only agents ask for access; the app opens accounts in Settings › Agents",
+                    ));
+                }
+                let asker = access_requests::Asker {
+                    session: self.agent_session.as_deref().unwrap_or_default(),
+                    client: self.client.map_or("agent", audit::client_name),
+                    app: self.app.as_ref().map(agents::AppSeen::name),
+                };
+                access_requests::ask(&self.state, asker, params(request)?).await
+            }
+            methods::ACCESS_REQUESTS => {
+                self.require_ui()?;
+                access_requests::list(&self.state).await
+            }
+            methods::ACCESS_GRANT => {
+                self.require_ui()?;
+                access_requests::grant(&self.state, params(request)?).await
+            }
+            methods::ACCESS_DECLINE => {
+                self.require_ui()?;
+                access_requests::decline(&self.state, params(request)?).await
+            }
             methods::ACCOUNT_ADD => {
                 self.require_ui()?;
                 accounts::add(&self.state, params(request)?).await
@@ -365,11 +398,6 @@ impl Session {
             methods::ACCOUNT_RESYNC => {
                 self.require_ui()?;
                 accounts::resync(&self.state, params(request)?).await
-            }
-            methods::SYNC_STATUS => {
-                let params: AccountRef = params(request)?;
-                self.allow_account(Access::Read, &params.account_id).await?;
-                accounts::sync_status(&self.state, params).await
             }
             methods::MAILBOX_LIST => {
                 let params: AccountRef = params(request)?;
@@ -456,43 +484,35 @@ impl Session {
             methods::DRAFT_CREATE => {
                 let params: DraftCreateParams = params(request)?;
                 self.allow_account(Access::Triage, &params.account_id).await?;
-                let result = compose::create(&self.state, params).await?;
+                let result = compose::create(&self.state, params, self.is_ui()).await?;
                 let of = context::Of::draft_in(&result);
                 Ok(self.with_context(result, of).await)
             }
             methods::DRAFT_REPLY => {
                 let params: DraftReplyParams = params(request)?;
                 self.allow_message(Access::Triage, params.message_id).await?;
-                // The reply goes out from the address written to, which may be
-                // another account's (mail forwarded from it into this one); an
-                // agent's accounts bound where it may (ADR-0012).
-                let scope = self.scope(Access::Triage, None).await?;
-                let result = compose::reply(&self.state, params, scope).await?;
+                let result = compose::reply(&self.state, params, self.is_ui()).await?;
                 let of = context::Of::draft_in(&result);
                 Ok(self.with_context(result, of).await)
             }
             methods::DRAFT_FORWARD => {
                 let params: DraftForwardParams = params(request)?;
                 self.allow_message(Access::Triage, params.id).await?;
-                // The forward goes out from the address the original was
-                // written to, which may be another account's; an agent's
-                // accounts bound where it may (ADR-0012).
-                let scope = self.scope(Access::Triage, None).await?;
-                let result = compose::forward(&self.state, params, scope).await?;
+                let result = compose::forward(&self.state, params, self.is_ui()).await?;
                 let of = context::Of::draft_in(&result);
                 Ok(self.with_context(result, of).await)
             }
             methods::DRAFT_AGAIN => {
                 let params: MessageRef = params(request)?;
                 self.allow_message(Access::Triage, params.id).await?;
-                let result = compose::again(&self.state, params).await?;
+                let result = compose::again(&self.state, params, self.is_ui()).await?;
                 let of = context::Of::draft_in(&result);
                 Ok(self.with_context(result, of).await)
             }
             methods::DRAFT_GET => {
                 let params: DraftRef = params(request)?;
                 self.allow_draft(Access::Triage, params.id).await?;
-                let result = compose::get(&self.state, params).await?;
+                let result = compose::get(&self.state, params, self.is_ui()).await?;
                 let of = context::Of::draft_in(&result);
                 Ok(self.with_context(result, of).await)
             }
@@ -504,12 +524,12 @@ impl Session {
             methods::DRAFT_LIST => {
                 let params: DraftListParams = params(request)?;
                 let scope = self.scope(Access::Triage, params.account_id.as_deref()).await?;
-                compose::list(&self.state, params, scope).await
+                compose::list(&self.state, params, scope, self.is_ui()).await
             }
             methods::DRAFT_UPDATE => {
                 let params: DraftUpdateParams = params(request)?;
                 self.allow_draft(Access::Triage, params.id).await?;
-                let result = compose::update(&self.state, params).await?;
+                let result = compose::update(&self.state, params, self.is_ui()).await?;
                 let of = context::Of::draft_in(&result);
                 Ok(self.with_context(result, of).await)
             }
@@ -585,6 +605,18 @@ impl Session {
             methods::IDENTITY_SET_SIGNATURE => {
                 self.require_ui()?;
                 identities::set_signature(&self.state, params(request)?).await
+            }
+            methods::ROUTE_LIST => {
+                self.require_ui()?;
+                routes::list(&self.state, params(request)?).await
+            }
+            methods::ROUTE_ADD => {
+                self.require_ui()?;
+                routes::add(&self.state, params(request)?).await
+            }
+            methods::ROUTE_REMOVE => {
+                self.require_ui()?;
+                routes::remove(&self.state, params(request)?).await
             }
             methods::SIGNATURE_LIST => {
                 self.require_ui()?;
@@ -697,7 +729,7 @@ impl Session {
                 if let Some(account) = compose::identity_account(&self.state, params.identity_id).await? {
                     self.allow_account(Access::Triage, &account).await?;
                 }
-                compose::set_from(&self.state, params).await
+                compose::set_from(&self.state, params, self.is_ui()).await
             }
             methods::DRAFT_SEND => {
                 let params: DraftSendParams = params(request)?;
@@ -1118,7 +1150,7 @@ impl Session {
             Some(Principal::Ui) => Ok(()),
             _ => Err(RpcError::new(
                 codes::FORBIDDEN,
-                "only the Regards app can do this; agents and the CLI cannot",
+                "only the Zenobox app can do this; agents and the CLI cannot",
             )),
         }
     }
@@ -1135,7 +1167,7 @@ impl Session {
         let Some(protocol_version) = negotiate(&params.protocol_versions) else {
             let mut error = RpcError::new(
                 codes::UNSUPPORTED_PROTOCOL,
-                "no protocol version in common; update Regards",
+                "no protocol version in common; update Zenobox",
             );
             error.data = Some(json!({ "supported": PROTOCOL_VERSIONS }));
             return Err(error);
@@ -1176,6 +1208,33 @@ impl Session {
             principal,
         }))
     }
+}
+
+/// The start of the keys serde_json keeps for itself (`$serde_json::private::RawValue`).
+const PRIVATE_KEY: &str = "$serde_json::private::";
+
+const PRIVATE_KEY_REFUSED: &str = "a parameter's name starts with \"$serde_json::private::\", which is not allowed";
+
+/// Whether `params` holds a key serde_json keeps for itself. No request
+/// needs one; where `raw_value` is on (the window's process, for Tauri) such
+/// a key, nested deep, crashes the parse (RUSTSEC-2026-0649, -0650). The
+/// daemon hands an agent's parameters back to the window as they came (held
+/// actions, its activity), so they never get in. Walked without recursion.
+fn has_private_key(params: &Value) -> bool {
+    let mut pending = vec![params];
+    while let Some(value) = pending.pop() {
+        match value {
+            Value::Object(map) => {
+                if map.keys().any(|key| key.starts_with(PRIVATE_KEY)) {
+                    return true;
+                }
+                pending.extend(map.values());
+            }
+            Value::Array(items) => pending.extend(items),
+            _ => {}
+        }
+    }
+    false
 }
 
 fn to_value<T: serde::Serialize>(value: T) -> Value {

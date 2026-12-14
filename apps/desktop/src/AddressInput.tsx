@@ -16,9 +16,9 @@ import { Icon } from "./icons";
 import { usePrefs } from "./prefs";
 import { fieldText, isAddress, marked, pastedList, splitTyped, typingStart, withAdded } from "./recipients";
 import { RECIPIENT_ORDER, recipientKey, type RecipientDrag, type RecipientField } from "./recipientMoves";
-import { composing, compositionEnd } from "./shortcuts";
 import type { RecipientDragState } from "./useRecipientDrag";
 import { t } from "./i18n";
+import { composing } from "./ime";
 
 /**
  * A To, Cc or Bcc field: its people as chips, then what is being typed, with
@@ -173,8 +173,7 @@ export function AddressInput({
   };
 
   const keys = (event: KeyboardEvent<HTMLInputElement>) => {
-    // A key an input method is working on: its Enter commits the name being typed, it picks nothing.
-    if (composing(event.nativeEvent)) return;
+    if (composing(event)) return;
     const tab = event.key === "Tab" && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey;
     if (shown) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -259,6 +258,12 @@ export function AddressInput({
     }
     function moved(held: PointerEvent) {
       if (held.pointerId !== pointerId || started) return;
+      // The button was let go outside the window, so no pointerup came: what
+      // moves now is the pointer alone, and a drag must not start on it.
+      if (!(held.buttons & 1)) {
+        stop();
+        return;
+      }
       if (Math.hypot(held.clientX - start.x, held.clientY - start.y) <= 5) return;
       started = true;
       stop();
@@ -383,7 +388,6 @@ export function AddressInput({
         autoComplete="off"
         spellCheck={false}
         onChange={(event) => typing(event.target.value)}
-        onCompositionEnd={compositionEnd}
         onKeyDown={keys}
         onPaste={paste}
         onBlur={() => {

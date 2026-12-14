@@ -543,6 +543,9 @@ fn send_check_failed(error: SubmitError, tried: &[String]) -> RpcError {
 pub(crate) fn imap_failure(error: &ImapError) -> AccountCheckFailure {
     match error {
         ImapError::Connect(_) => AccountCheckFailure::Connect,
+        ImapError::Tls(message) if message.starts_with(regards_net::NO_COMMON_ENCRYPTION) => {
+            AccountCheckFailure::NoCommonEncryption
+        }
         ImapError::Tls(_) => AccountCheckFailure::Tls,
         ImapError::Timeout(_) => AccountCheckFailure::Timeout,
         ImapError::NotImap(_) => AccountCheckFailure::NotImap,
@@ -556,6 +559,7 @@ pub(crate) fn imap_failure(error: &ImapError) -> AccountCheckFailure {
 pub(crate) fn smtp_failure(error: &SubmitError) -> AccountCheckFailure {
     match error {
         SubmitError::SignIn(_) => AccountCheckFailure::AuthFailed,
+        error if error.is_no_common_encryption() => AccountCheckFailure::NoCommonEncryption,
         error if error.is_certificate() => AccountCheckFailure::Tls,
         // Offline, a timeout, or a refusal for now.
         SubmitError::NotSent { retry: true, .. } => AccountCheckFailure::Connect,
@@ -623,12 +627,6 @@ pub(crate) async fn mailboxes(state: &State, params: AccountRef) -> Result<Value
             .collect(),
         sync: state.sync.get(&params.account_id),
     }))
-}
-
-/// How the last sync went, folder by folder ([`methods::SYNC_STATUS`]).
-pub(crate) async fn sync_status(state: &State, params: AccountRef) -> Result<Value, RpcError> {
-    ensure_exists(state, &params.account_id).await?;
-    Ok(json!(state.sync.status(&params.account_id)))
 }
 
 pub(crate) async fn sync_now(state: &Arc<State>, params: AccountRef) -> Result<Value, RpcError> {

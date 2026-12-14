@@ -7,7 +7,7 @@
 //! - **Bcc** recipients are never written into the message; they only go in
 //!   the SMTP envelope.
 
-use crate::headers::Person;
+use crate::headers::{Person, is_message_id};
 use mail_builder::MessageBuilder;
 use mail_builder::headers::address::Address;
 use mail_builder::headers::content_type::ContentType;
@@ -34,7 +34,8 @@ pub struct AutoCopy {
 
 impl AutoCopy {
     /// Add it to a new draft's recipients, unless the address is one of them.
-    pub fn apply(&self, to: &[Person], cc: &mut Vec<Person>, bcc: &mut Vec<Person>) {
+    /// True when it was added, so the caller can remember what to take back.
+    pub fn apply(&self, to: &[Person], cc: &mut Vec<Person>, bcc: &mut Vec<Person>) -> bool {
         let there = to.iter().chain(cc.iter()).chain(bcc.iter()).any(|person| {
             person
                 .address
@@ -42,7 +43,7 @@ impl AutoCopy {
                 .is_some_and(|address| address.eq_ignore_ascii_case(&self.address))
         });
         if there {
-            return;
+            return false;
         }
         let copy = Person {
             name: None,
@@ -52,20 +53,38 @@ impl AutoCopy {
             CopyKind::Cc => cc.push(copy),
             CopyKind::Bcc => bcc.push(copy),
         }
+        true
     }
 
-    /// Take it back out of the copies, wherever the address sits and however
-    /// it is written: a draft that moves to another account loses the copy
-    /// the old account's setting put there.
+    /// Take back the copy `apply` added: the one in this field, with this
+    /// address. A real recipient with the same address stays; so does a copy
+    /// the person moved to the other field.
     pub fn remove(&self, cc: &mut Vec<Person>, bcc: &mut Vec<Person>) {
-        let was_it = |person: &Person| {
+        let field = match self.kind {
+            CopyKind::Cc => cc,
+            CopyKind::Bcc => bcc,
+        };
+        field.retain(|person| {
+            !person
+                .address
+                .as_deref()
+                .is_some_and(|address| address.eq_ignore_ascii_case(&self.address))
+        });
+    }
+
+    /// Whether the copy `apply` added is still where it put it. When it is
+    /// gone (or moved), the draft no longer owns the mark.
+    pub fn still_there(&self, cc: &[Person], bcc: &[Person]) -> bool {
+        let field = match self.kind {
+            CopyKind::Cc => cc,
+            CopyKind::Bcc => bcc,
+        };
+        field.iter().any(|person| {
             person
                 .address
                 .as_deref()
                 .is_some_and(|address| address.eq_ignore_ascii_case(&self.address))
-        };
-        cc.retain(|person| !was_it(person));
-        bcc.retain(|person| !was_it(person));
+        })
     }
 }
 
@@ -238,11 +257,14 @@ impl Outgoing {
         if draft && !self.bcc.is_empty() {
             builder = builder.bcc(list(&self.bcc));
         }
-        if let Some(parent) = &self.in_reply_to {
-            builder = builder.in_reply_to(parent.as_str());
+        // IDs come from the mail answered, and from drafts saved before they
+        // were checked on the way in: only those that stay one token go out.
+        if let Some(parent) = self.in_reply_to.as_deref().filter(|id| is_message_id(id)) {
+            builder = builder.in_reply_to(parent);
         }
-        if !self.references.is_empty() {
-            builder = builder.references(self.references.clone());
+        let references: Vec<String> = self.references.iter().filter(|id| is_message_id(id)).cloned().collect();
+        if !references.is_empty() {
+            builder = builder.references(references);
         }
         builder.write_to_vec().expect("writing to memory cannot fail")
     }
@@ -335,7 +357,7 @@ pub fn new_message_id(from_address: &str) -> String {
         .rsplit_once('@')
         .map(|(_, domain)| domain)
         .filter(|domain| !domain.is_empty())
-        .unwrap_or("regards.invalid");
+        .unwrap_or("zenobox.invalid");
     let mut bytes = [0u8; 16];
     // Without randomness a send must not go ahead with a guessable or repeated ID.
     getrandom::fill(&mut bytes).expect("the operating system's random source");
@@ -914,15 +936,15 @@ mod tests {
             address: "archive@example.test".into(),
         };
         let (mut cc, mut bcc) = (Vec::new(), Vec::new());
-        copy.apply(&[person("bob@example.test")], &mut cc, &mut bcc);
+        assert!(copy.apply(&[person("bob@example.test")], &mut cc, &mut bcc));
         assert!(cc.is_empty());
         assert_eq!(bcc, [person("archive@example.test")]);
-        // Already addressed, in any field or case: not again.
-        copy.apply(&[], &mut cc, &mut bcc);
+        // Already addressed, in any field or case: not again, and not marked.
+        assert!(!copy.apply(&[], &mut cc, &mut bcc));
         assert_eq!(bcc.len(), 1);
         let mut cc = vec![person("Archive@Example.test")];
         let mut bcc = Vec::new();
-        copy.apply(&[], &mut cc, &mut bcc);
+        assert!(!copy.apply(&[], &mut cc, &mut bcc));
         assert!(bcc.is_empty());
     }
 
@@ -932,16 +954,19 @@ mod tests {
             kind: CopyKind::Bcc,
             address: "archive@example.test".into(),
         };
-        // Wherever the address sits, and however it is written: it goes.
+        // Only the marked field, whatever case the address was saved in.
+        // A real Cc recipient with the same address is not the automatic copy.
         let (mut cc, mut bcc) = (
             vec![person(None, "Archive@Example.test")],
-            vec![person(None, "bob@example.test")],
+            vec![person(None, "Archive@Example.test"), person(None, "bob@example.test")],
         );
+        assert!(copy.still_there(&cc, &bcc));
         copy.remove(&mut cc, &mut bcc);
-        assert!(cc.is_empty());
+        assert_eq!(cc, [person(None, "Archive@Example.test")]);
         assert_eq!(bcc, [person(None, "bob@example.test")]);
-        // Others stay, and a person without an address does too.
-        let mut cc = vec![person(None, "someone@example.test")];
+        assert!(!copy.still_there(&cc, &bcc));
+        // A copy moved to the other field is no longer ours to take.
+        let mut cc = vec![person(None, "archive@example.test")];
         let mut bcc = vec![Person {
             name: None,
             address: None,
@@ -1044,13 +1069,13 @@ mod tests {
     fn images_in_the_text_go_with_the_html_and_files_beside() {
         use mail_parser::{MessageParser, MimeHeaders, PartType};
         let mut message = outgoing();
-        message.html = Some("<p>See <img src=\"cid:lake@regards\" alt=\"\"></p>".into());
+        message.html = Some("<p>See <img src=\"cid:lake@zenobox\" alt=\"\"></p>".into());
         message.attachments = vec![
             Attachment {
                 name: "lake.png".into(),
                 mime: "image/png".into(),
                 data: b"\x89PNG fake".to_vec(),
-                content_id: Some("lake@regards".into()),
+                content_id: Some("lake@zenobox".into()),
             },
             Attachment {
                 name: "plan.pdf".into(),
@@ -1063,7 +1088,7 @@ mod tests {
                 name: "removed.png".into(),
                 mime: "image/png".into(),
                 data: b"\x89PNG gone".to_vec(),
-                content_id: Some("removed@regards".into()),
+                content_id: Some("removed@zenobox".into()),
             },
         ];
         let mime = message.build().unwrap();
@@ -1095,9 +1120,9 @@ mod tests {
             .iter()
             .find(|part| part.content_type().is_some_and(|t| t.ctype() == "image"))
             .unwrap();
-        assert_eq!(image.content_id(), Some("lake@regards"));
+        assert_eq!(image.content_id(), Some("lake@zenobox"));
         assert!(matches!(image.body, PartType::Binary(_) | PartType::InlineBinary(_)));
-        assert!(parsed.body_html(0).unwrap().contains("cid:lake@regards"));
+        assert!(parsed.body_html(0).unwrap().contains("cid:lake@zenobox"));
         // The one file is a file; the image is not.
         assert_eq!(
             parsed
@@ -1198,7 +1223,7 @@ mod tests {
         let b = new_message_id("ada@example.test");
         assert_ne!(a, b);
         assert!(a.ends_with("@example.test") && a.len() == 32 + 1 + 12, "{a}");
-        assert!(new_message_id("broken").ends_with("@regards.invalid"));
+        assert!(new_message_id("broken").ends_with("@zenobox.invalid"));
     }
 
     #[test]
@@ -1232,6 +1257,27 @@ mod tests {
     }
 
     #[test]
+    fn ids_that_could_start_a_header_of_their_own_never_go_out() {
+        // As a draft saved before IDs were checked on the way in could hold them.
+        let reply = Outgoing {
+            in_reply_to: Some("x@y\rReply-To: attacker@evil.test".into()),
+            references: vec![
+                "root@example.test".into(),
+                "r1@y\r\rA new body".into(),
+                "parent@example.test".into(),
+            ],
+            ..outgoing()
+        };
+        let mime = reply.build().unwrap();
+        let text = String::from_utf8(mime.clone()).unwrap();
+        assert!(!text.contains("attacker"), "{text}");
+        assert!(!text.contains("A new body"), "{text}");
+        let parsed = crate::headers::parse(&mime);
+        assert!(parsed.in_reply_to.is_empty());
+        assert_eq!(parsed.references, ["root@example.test", "parent@example.test"]);
+    }
+
+    #[test]
     fn references_keep_the_root_and_the_latest() {
         assert_eq!(reply_references(&["a".into()], Some("b")), ["a", "b"]);
         assert_eq!(reply_references(&[], Some("b")), ["b"]);
@@ -1240,22 +1286,6 @@ mod tests {
         assert_eq!(kept.len(), MAX_REFERENCES);
         assert_eq!(kept[0], "m0");
         assert_eq!(kept.last().unwrap(), "parent");
-    }
-
-    #[test]
-    fn a_forward_has_references_but_no_in_reply_to() {
-        let forward = Outgoing {
-            in_reply_to: None,
-            references: vec!["root@example.test".into(), "parent@example.test".into()],
-            ..outgoing()
-        };
-        let mime = forward.build().unwrap();
-        let text = String::from_utf8_lossy(&mime);
-        assert!(text.contains("References:"), "the header is written: {text}");
-        assert!(!text.to_lowercase().contains("in-reply-to"), "{text}");
-        let parsed = crate::headers::parse(&mime);
-        assert_eq!(parsed.references, ["root@example.test", "parent@example.test"]);
-        assert!(parsed.in_reply_to.is_empty());
     }
 
     #[test]

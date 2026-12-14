@@ -1,4 +1,4 @@
-//! JSON-RPC 2.0 messages and the typed Regards methods.
+//! JSON-RPC 2.0 messages and the typed Zenobox methods.
 
 use crate::token::UiToken;
 pub use regards_core::agents::Access as AgentAccess;
@@ -6,7 +6,7 @@ pub use regards_core::assistant::{Kind as AssistantKind, LocalApp as LocalModelA
 use regards_core::body::Attachment;
 pub use regards_core::compose::{AutoCopy, CopyKind, SendCheck};
 pub use regards_core::executor::Executor;
-use regards_core::headers::Person;
+pub use regards_core::headers::Person;
 use regards_core::mailbox::Role;
 pub use regards_core::oauth::Provider;
 use regards_core::secret::Secret;
@@ -28,7 +28,7 @@ pub mod methods {
     pub const DAEMON_HEALTH: &str = "daemon.health";
     /// Ask the daemon to stop.
     pub const DAEMON_SHUTDOWN: &str = "daemon.shutdown";
-    /// Remove everything Regards keeps on this computer (Support): every
+    /// Remove everything Zenobox keeps on this computer (Support): every
     /// credential at once, then the daemon stops and its files go once
     /// nothing holds them ([`DaemonEraseParams`] → [`DaemonErased`]). `ui` only.
     pub const DAEMON_ERASE: &str = "daemon.erase";
@@ -240,6 +240,15 @@ pub mod methods {
     pub const IDENTITY_MAKE_DEFAULT: &str = "identity.make_default";
     /// Set an identity's default signature, or none (ADR-0021). `ui` only.
     pub const IDENTITY_SET_SIGNATURE: &str = "identity.set_signature";
+    /// The account's declared routes: mail written to another account's
+    /// identity arrives in this account's mailbox, and is answered and
+    /// forwarded from that identity without asking. `ui` only.
+    pub const ROUTE_LIST: &str = "route.list";
+    /// Declare that mail written to another account's identity goes out
+    /// from it. `ui` only.
+    pub const ROUTE_ADD: &str = "route.add";
+    /// Take a declaration back. `ui` only.
+    pub const ROUTE_REMOVE: &str = "route.remove";
     /// Signatures (ADR-0021): a list for every account, each identity using
     /// one as its default. `ui` only, like the two below.
     pub const SIGNATURE_LIST: &str = "signature.list";
@@ -395,6 +404,19 @@ pub mod methods {
     pub const HOLD_APPROVE: &str = "hold.approve";
     /// Reject a hold. `ui` only.
     pub const HOLD_REJECT: &str = "hold.reject";
+    /// An agent asks for access to accounts ([`AccessAskParams`]): the person
+    /// is told, and answers in the app. Agents only, even with no account open.
+    /// The answer ([`AccessAskResult`]) is the same whether or not the account
+    /// it named exists.
+    pub const ACCESS_ASK: &str = "access.ask";
+    /// The requests for access still waiting, oldest first:
+    /// [`AccessRequestListResult`]. `ui` only, like the two below.
+    pub const ACCESS_REQUESTS: &str = "access.requests";
+    /// Open accounts to agents as a request asked ([`AccessGrantParams`]):
+    /// each at least at the level given, never lowered.
+    pub const ACCESS_GRANT: &str = "access.grant";
+    /// Decline a request for access ([`AccessRequestRef`]).
+    pub const ACCESS_DECLINE: &str = "access.decline";
     /// Search the mail: Gmail-style words and filters (plan §5.10), newest
     /// first. Agents: the accounts open to them (read).
     pub const SEARCH: &str = "search.query";
@@ -413,7 +435,7 @@ pub mod notifications {
 }
 
 /// Error codes. Negative values in -32768..=-32000 are reserved by JSON-RPC;
-/// Regards-specific codes use -32000..=-32099.
+/// Zenobox-specific codes use -32000..=-32099.
 pub mod codes {
     pub const PARSE_ERROR: i32 = -32700;
     pub const INVALID_REQUEST: i32 = -32600;
@@ -602,7 +624,7 @@ pub struct HealthResult {
 }
 
 /// Result of [`methods::DAEMON_WAITING`]: after quitting, these wait until
-/// Regards runs again.
+/// Zenobox runs again.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DaemonWaitingResult {
     /// Messages to go from this computer: scheduled, in their undo time or
@@ -761,7 +783,7 @@ pub struct ServerCheckResult {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DiscoverSource {
-    /// A provider Regards knows, by the address's domain.
+    /// A provider Zenobox knows, by the address's domain.
     Known,
     /// The domain's mail is hosted by a known provider (its MX records), as
     /// with Microsoft 365 or Google Workspace.
@@ -771,7 +793,7 @@ pub enum DiscoverSource {
     /// The settings file the domain publishes (autoconfig), and the servers
     /// answered.
     File,
-    /// Thunderbird's database of providers, shipped with Regards, by the
+    /// Thunderbird's database of providers, shipped with Zenobox, by the
     /// domain or its MX host names; the servers answered.
     Database,
     /// The usual names on the domain (`imap.`, `mail.`, `smtp.`), which answered.
@@ -791,7 +813,7 @@ pub struct DiscoverResult {
     pub provider_name: Option<String>,
     pub imap: Option<ServerSettings>,
     pub smtp: Option<ServerSettings>,
-    /// The provider's OAuth sign-in, if Regards knows one (offer it when
+    /// The provider's OAuth sign-in, if Zenobox knows one (offer it when
     /// `account.oauth_providers` has it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oauth: Option<Provider>,
@@ -930,6 +952,96 @@ pub struct HoldRepeat {
     /// by itself after the account's undo window.
     pub hold_id: Option<i64>,
     pub status: Option<HoldStatus>,
+}
+
+/// Parameters of [`methods::ACCESS_ASK`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccessAskParams {
+    /// Read, Triage or Send.
+    pub level: AgentAccess,
+    /// The account it needs, by address, if it knows which.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
+    /// Why, in a sentence: shown to the person as the agent's words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccessRequestStatus {
+    Pending,
+    /// The person opened one account or more.
+    Granted,
+    Declined,
+    /// Not decided in time.
+    Expired,
+}
+
+/// Result of [`methods::ACCESS_ASK`]. The same whether or not the account
+/// named exists: an account closed to agents stays invisible to them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccessAskResult {
+    /// The request; `None` when nothing was asked (the account named is
+    /// already open at that level).
+    pub request_id: Option<i64>,
+    /// Pending: asked now, or still waiting from before. Declined: the person
+    /// said no to the same request within the last day. Granted: the account
+    /// named is open at that level already.
+    pub status: AccessRequestStatus,
+    /// Pending: undecided by then (Unix ms), it expires.
+    pub expires_at: Option<i64>,
+    /// Declined: not asked again before then (Unix ms).
+    pub retry_after: Option<i64>,
+    /// What to do next, for the agent.
+    pub message: String,
+}
+
+/// A request for access, as the app shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccessRequestView {
+    pub id: i64,
+    /// Unix ms.
+    pub created_at: i64,
+    /// Undecided by then, it expires.
+    pub expires_at: i64,
+    /// What it came through (`cli`, `mcp`), and the app the agent runs in,
+    /// as it named itself, if it did.
+    pub client: String,
+    pub app: Option<String>,
+    pub level: AgentAccess,
+    /// The account it named, as written, if it named one.
+    pub address: Option<String>,
+    /// The account here that `address` names, if there is one.
+    pub account_id: Option<String>,
+    /// Why, in the agent's words.
+    pub reason: Option<String>,
+    pub status: AccessRequestStatus,
+    pub decided_at: Option<i64>,
+    /// The accounts the person opened, once granted.
+    pub granted: Vec<String>,
+}
+
+/// Result of [`methods::ACCESS_REQUESTS`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccessRequestListResult {
+    pub requests: Vec<AccessRequestView>,
+}
+
+/// Parameters of [`methods::ACCESS_GRANT`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccessGrantParams {
+    pub id: i64,
+    /// The accounts to open: one at least.
+    pub account_ids: Vec<String>,
+    /// Read, Triage or Send; an account already above it keeps its level.
+    pub level: AgentAccess,
+}
+
+/// Parameters naming a request for access: [`methods::ACCESS_DECLINE`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccessRequestRef {
+    pub id: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1394,7 +1506,7 @@ pub struct MessageDetail {
     #[serde(default)]
     pub images_from_sender: bool,
     pub attachments: Vec<Attachment>,
-    /// A link that opens it in Regards: by its Message-ID
+    /// A link that opens it in Zenobox: by its Message-ID
     /// (`zenobox://message-id/…`), so it still works once the message has
     /// moved; by its number without one.
     #[serde(default)]
@@ -1419,7 +1531,7 @@ pub struct InvitationView {
     pub me: Option<String>,
     /// How the invitation says the person stands ("needs-action", "accepted"…), lower case.
     pub status: Option<String>,
-    /// What the person answered in Regards to this version of it.
+    /// What the person answered in Zenobox to this version of it.
     pub answered: Option<InvitationAnswer>,
 }
 
@@ -1497,7 +1609,7 @@ pub struct ThreadEntry {
 pub struct ThreadView {
     pub messages: Vec<ThreadEntry>,
     /// Replies being written in the conversation, not sent yet, oldest
-    /// first. For the Regards app only: agents are not shown them here.
+    /// first. For the Zenobox app only: agents are not shown them here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub drafts: Vec<ThreadDraft>,
 }
@@ -1844,6 +1956,21 @@ pub struct DraftView {
     pub attachments: Vec<DraftAttachment>,
     /// It is in the outbox: take it back before changing it.
     pub sending: bool,
+    /// Another account's identity the composer may switch to, while
+    /// nobody has: the address the mail was written to, say. Offered only —
+    /// never taken on its own — and withheld from agents.
+    #[serde(default)]
+    pub offer: Option<DraftOffer>,
+}
+
+/// Another account's identity offered to the composer of a draft.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DraftOffer {
+    pub identity_id: i64,
+    /// The account the identity would move the draft under.
+    pub account_id: String,
+    /// Who it goes out from: its name and address.
+    pub from: Person,
 }
 
 /// A file attached to a draft.
@@ -2011,6 +2138,39 @@ pub struct IdentityView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IdentityListResult {
     pub identities: Vec<IdentityView>,
+}
+
+/// A declared route, as [`methods::ROUTE_LIST`] shows it: mail written to
+/// another account's identity arrives in the account's mailbox, and goes
+/// out from that identity without asking.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RouteView {
+    pub id: i64,
+    /// The account whose mailbox holds the mail.
+    pub account_id: String,
+    pub identity_id: i64,
+    /// Who the mail goes out from: its name and address.
+    pub from: Person,
+}
+
+/// Result of [`methods::ROUTE_LIST`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RouteListResult {
+    pub routes: Vec<RouteView>,
+}
+
+/// Parameters of [`methods::ROUTE_ADD`]: the account whose mailbox holds
+/// the mail, and the identity (of another account) it is written to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RouteAddParams {
+    pub account_id: String,
+    pub identity_id: i64,
+}
+
+/// Names a declared route: [`methods::ROUTE_REMOVE`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RouteRef {
+    pub id: i64,
 }
 
 /// Parameters of [`methods::IDENTITY_SAVE`].
@@ -2298,7 +2458,7 @@ pub struct MemoryParams {
     pub account_id: Option<String>,
 }
 
-/// What Regards knows that helps write to someone (ADR-0020): the person's
+/// What Zenobox knows that helps write to someone (ADR-0020): the person's
 /// own guidance, and facts about the other person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemoryResult {
@@ -2525,7 +2685,7 @@ pub struct DraftSendResult {
     #[serde(default)]
     pub executor: Executor,
     /// It goes from this computer: with `send_at`, the computer must be on,
-    /// with Regards running, at that time. Say so ("your computer must be on
+    /// with Zenobox running, at that time. Say so ("your computer must be on
     /// at 09:00", ADR-0019).
     #[serde(default)]
     pub needs_this_computer: bool,
@@ -2611,6 +2771,10 @@ pub enum NoticeKind {
     /// An agent's message is on its way (`outbox_id`): it can be called
     /// back (`outbox.undo`) until its undo window is over.
     AgentSending,
+    /// An agent asks for access to accounts ([`methods::ACCESS_ASK`]): `people`
+    /// holds the app it runs in, as a name, if it named one; `subject`, the
+    /// account it named, if any. About no account: `account_id` is `None`.
+    AgentWantsAccess,
 }
 
 /// One notice: what happened, who (the sender, or the recipients) and the
@@ -2618,7 +2782,8 @@ pub enum NoticeKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NoticeView {
     pub id: i64,
-    pub account_id: String,
+    /// `None` for [`NoticeKind::AgentWantsAccess`], about no account.
+    pub account_id: Option<String>,
     pub kind: NoticeKind,
     /// The stored message it is about, if any.
     pub message_id: Option<i64>,
@@ -3054,6 +3219,9 @@ pub enum AccountCheckFailure {
     Connect,
     /// The server's certificate was not accepted.
     Tls,
+    /// The server offers no encryption Zenobox can use (older kinds only,
+    /// such as TLS 1.2 with DHE key exchange).
+    NoCommonEncryption,
     Timeout,
     /// Something other than an IMAP server answered (receiving only).
     NotImap,

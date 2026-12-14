@@ -18,7 +18,8 @@
         "height": 800,
         "minWidth": 760,
         "minHeight": 480,
-        "visible": false
+        "visible": false,
+        "create": false
       }
     ],
     "security": {
@@ -30,9 +31,9 @@
     "active": true,
     "targets": "all",
     "license": "Apache-2.0 OR MIT",
-    "publisher": "The Regards contributors",
-    "copyright": "Copyright © 2026 The Regards contributors",
-    "homepage": "https://regards-two.vercel.app",
+    "publisher": "The Zenobox contributors",
+    "copyright": "Copyright © 2026 The Zenobox contributors",
+    "homepage": "https://zenobox-two.vercel.app",
     "category": "Productivity",
     "shortDescription": "Local-first, open-source email",
     "longDescription": "Zenobox is a free, open-source email client. Your mail stays on your computer: a calm, sectioned inbox, snooze, reminders, send later, undo everywhere, and a safe interface for AI agents.",
@@ -61,7 +62,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAyMzVGREZBOTVBQjAzNTMKUldSVEE2dVYrdjAxQWd6YzlsMkVuR2NabHZHUkRkdnRmbEwvN1IxTWQzWmRPZ21ObjZXY3U3blkK",
       "endpoints": [
-        "https://github.com/F4NNIU/zenobox/releases/latest/download/latest.json"
+        "https://github.com/lucienPochon/regards/releases/latest/download/latest.json"
       ]
     },
     "deep-link": {

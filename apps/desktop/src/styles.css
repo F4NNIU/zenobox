@@ -78,7 +78,7 @@
 
   color-scheme: light;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
-    Roboto, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    Roboto, "Helvetica Neue", sans-serif;
   font-size: 14px;
   line-height: 1.45;
 }
@@ -2529,8 +2529,7 @@ button.list-title:hover {
   min-height: 56px;
 }
 
-/* With two preview lines the text itself wraps and clamps; the labels stay beside it. */
-.preview-2 .rows.tall .row .preview .preview-text {
+.preview-2 .rows.tall .row .preview {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -2745,7 +2744,7 @@ button.list-title:hover {
   font-size: 14px;
 }
 
-/* Gmail labels: quiet chips after a row's subject or preview, and under the reader's. */
+/* Gmail labels: quiet chips before a row's subject, and under the reader's. */
 .label-chip {
   display: inline-flex;
   align-items: center;
@@ -2758,40 +2757,61 @@ button.list-title:hover {
   font-size: 11.5px;
   font-weight: 600;
   vertical-align: 1px;
-  /* A long nested name gives way before the text it follows. */
-  max-width: 16ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-/* In a row the chips trail text, so the first one steps away from it. */
-.row .subject .label-chip,
-.row .preview .label-chip {
-  margin-left: 6px;
-}
-
-.row .subject .label-chip + .label-chip,
-.row .preview .label-chip + .label-chip {
-  margin-left: 0;
-}
-
-/* On the preview line the text yields first, while the labels stay visible. */
-.row .preview {
+/*
+ * A row with labels: the subject keeps at least half the line. The labels
+ * take at most the other half: two of them, then a count of the rest, each
+ * name cut short if need be (whole on hover). Rows without labels are drawn
+ * as before.
+ */
+.row .subject.with-labels {
   display: flex;
   align-items: center;
 }
 
-.row .preview .preview-text {
-  flex: 0 1 auto;
+.row .subject.with-labels > .pinned,
+.row .subject.with-labels > .muted-mark {
+  flex: none;
+}
+
+.label-chips {
+  display: flex;
+  flex: none;
+  gap: 4px;
   min-width: 0;
+  max-width: 50%;
+  margin-right: 6px;
   overflow: hidden;
+}
+
+.label-chips .label-chip {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 3.5em;
+  max-width: 11em;
+  margin-right: 0;
+  overflow: hidden;
+  line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.row .preview .label-chip {
+/* The first label keeps its name longest. */
+.label-chips .label-chip + .label-chip {
+  flex-shrink: 4;
+}
+
+.label-chips .label-chip.more {
   flex: none;
+  min-width: 0;
+}
+
+.row .subject-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .reader-labels {
@@ -3250,18 +3270,9 @@ button.list-title:hover {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* The pane keeps the reader in place itself (steadyScroll.ts): WebKit has no anchoring, Chromium's would correct twice. */
+  overflow-anchor: none;
   padding: 4px 12px 40px;
-}
-
-/* Tail room after the conversation: enough empty space that the last card
-   (and any drafts) still scrolls well up the pane, but short enough that the
-   end of the scroll always keeps card content on screen — a whole pane of
-   blank read as a layout bug. At the very bottom about 200px of the last
-   card stays in view (50px reader bar + 40px bottom padding + 200px). */
-.reader-scroll::after {
-  content: "";
-  display: block;
-  height: calc(100vh - 290px);
 }
 
 .reader.single .reader-scroll {
@@ -3287,7 +3298,7 @@ button.list-title:hover {
 }
 
 .mail-card {
-  padding: 11px 16px 8px;
+  padding: 0 16px 8px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg-elev);
@@ -3363,7 +3374,8 @@ button.list-title:hover {
   gap: 11px;
   width: 100%;
   min-width: 0;
-  padding: 11px 16px;
+  min-height: 48px;
+  padding: 0 16px;
 }
 
 /* A folded message: who, then the start of what they wrote. */
@@ -3404,12 +3416,19 @@ button.list-title:hover {
   white-space: nowrap;
 }
 
+/*
+ * An open card's head is as tall as a folded card's line, its avatar in the
+ * same place: opening or folding a card does not move it (#364). Anywhere on
+ * it but its controls folds the card again.
+ */
 .mail-head {
   display: flex;
   align-items: center;
   gap: 11px;
-  margin: -11px -16px 0;
-  padding: 11px 16px 0;
+  min-height: 48px;
+}
+
+.mail-head.foldable {
   cursor: pointer;
 }
 
@@ -3418,28 +3437,27 @@ button.list-title:hover {
   color: var(--muted);
 }
 
-.mail-head .icon-btn.small {
-  width: 26px;
-  height: 26px;
+.mail-head .when {
+  margin-left: auto;
 }
 
-/* The details chevron sits between the recipients and the date, not at the edge. */
+/* From, To, Cc and Date under the head: the chevron after the recipients, turned when shown (#346). */
 .mail-head .details-toggle {
-  margin-right: 0;
+  margin: 0 0 0 -6px;
 }
 
 .details-toggle .icon {
-  transition: transform 0.12s ease-out;
+  transition: transform 0.15s ease;
 }
 
-.details-toggle[aria-expanded="true"] .icon {
+.details-toggle.open .icon {
   transform: rotate(180deg);
 }
 
 /* Sender in bold, then "to" and the recipients in the accent colour, on one line. */
 .mail-who {
   display: flex;
-  flex: 1;
+  flex: 0 1 auto;
   align-items: baseline;
   gap: 6px;
   min-width: 0;
@@ -3491,7 +3509,7 @@ button.list-title:hover {
 }
 
 .mail-body {
-  padding-top: 12px;
+  padding-top: 6px;
 }
 
 .notice {
@@ -4201,6 +4219,39 @@ button.list-title:hover {
   color: var(--text-2);
 }
 
+/* The identity of another account the composer offers ("offer, don't
+   switch"): one click takes it, "Always" declares the pair. */
+.composer-offer {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 1px;
+}
+.composer-offer .offer-switch {
+  max-width: 220px;
+  min-width: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.composer-offer .offer-always {
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.composer-offer .offer-switch:hover,
+.composer-offer .offer-always:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
 .composer-from-button:hover:not(:disabled) {
   background: var(--hover);
 }
@@ -4344,7 +4395,6 @@ button.list-title:hover {
 .address-input.drop-target {
   border-radius: 6px;
   background: var(--hover);
-  box-shadow: 0 0 0 1px var(--accent);
 }
 
 /* A chip is in the air: nothing on the page is text to select, or a thing to drop on. */
@@ -4857,13 +4907,6 @@ body.dragging-recipient .address-chip-name {
 
 /* A list item's one paragraph: tight, the list keeps the rhythm. */
 .compose-body li > p {
-  margin: 0;
-}
-
-/* A quoted message's lines are its paragraphs, and its blank lines are the
-   empty ones: a margin on each would space out what the message already
-   spaced, and one blank line would read as two. */
-.compose-body blockquote p {
   margin: 0;
 }
 
@@ -7277,6 +7320,46 @@ button.sender-row:hover:not(:disabled) {
   margin-top: 0;
 }
 
+/* An agent asking for access: the level, then each account to open. */
+.access-level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 10px 0 0 26px;
+  font-size: 13px;
+}
+
+.access-level > .muted {
+  flex-basis: 100%;
+  font-size: 12.5px;
+}
+
+.access-accounts {
+  display: grid;
+  gap: 2px;
+  margin: 10px 0 0 26px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-elev);
+  list-style: none;
+}
+
+.access-accounts > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+  font-size: 13px;
+}
+
+.access-account {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* The one a link asked to see. */
 .hold-card.focused {
   box-shadow: 0 0 0 2px var(--accent);
@@ -9329,7 +9412,7 @@ button.sender-row:hover:not(:disabled) {
 }
 
 .launch .mark {
-  filter: drop-shadow(0 14px 24px rgb(3 8 15 / 0.42)) drop-shadow(0 2px 5px rgb(3 8 15 / 0.2));
+  filter: drop-shadow(0 14px 24px rgb(16 26 21 / 0.28)) drop-shadow(0 2px 5px rgb(16 26 21 / 0.12));
 }
 
 .launch-name {
@@ -9345,7 +9428,7 @@ button.sender-row:hover:not(:disabled) {
 }
 
 .about-head .mark {
-  filter: drop-shadow(0 8px 16px rgb(3 8 15 / 0.32));
+  filter: drop-shadow(0 8px 16px rgb(16 26 21 / 0.22));
 }
 
 @media (prefers-reduced-motion: reduce) {

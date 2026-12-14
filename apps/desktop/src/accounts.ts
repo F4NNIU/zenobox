@@ -15,7 +15,7 @@ export type Provider = "microsoft" | "google";
 /** How an account signs in. */
 export type SignIn = "password" | Provider;
 
-/** Mirrors `AccountSummary` in `zenobox-ipc` (wire names are snake_case). */
+/** Mirrors `AccountSummary` in `regards-ipc` (wire names are snake_case). */
 export interface AccountSummary {
   id: string;
   display_name: string;
@@ -61,17 +61,18 @@ export interface AccountInput {
   skipSendCheck?: boolean;
 }
 
-/** Why a server turned an account down; mirrors `AccountCheckFailure` in `zenobox-ipc`. */
+/** Why a server turned an account down; mirrors `AccountCheckFailure` in `regards-ipc`. */
 export type AccountCheckFailure =
   | "connect"
   | "tls"
+  | "no_common_encryption"
   | "timeout"
   | "not_imap"
   | "auth_failed"
   | "login_disabled"
   | "protocol";
 
-/** Mirrors `AccountCheckDetails` in `zenobox-ipc`: what failed, so the form can say what to change. */
+/** Mirrors `AccountCheckDetails` in `regards-ipc`: what failed, so the form can say what to change. */
 export interface AccountCheckDetails {
   reason: AccountCheckFailure;
   /** "imap": receiving; "smtp": sending (the receiving check passed). */

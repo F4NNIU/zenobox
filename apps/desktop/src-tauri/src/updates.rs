@@ -21,12 +21,12 @@ use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::UpdaterExt;
 
 /// Where the latest release is asked for; a fork's build can point elsewhere.
-const LATEST: &str = match option_env!("REGARDS_RELEASES_API") {
+const LATEST: &str = match option_env!("ZENOBOX_RELEASES_API") {
     Some(url) => url,
     None => "https://api.github.com/repos/F4NNIU/zenobox/releases/latest",
 };
 /// Only release pages there are opened.
-const RELEASE_PAGES: &str = match option_env!("REGARDS_RELEASE_PAGES") {
+const RELEASE_PAGES: &str = match option_env!("ZENOBOX_RELEASE_PAGES") {
     Some(prefix) => prefix,
     None => "https://github.com/F4NNIU/zenobox/releases/",
 };
@@ -145,9 +145,9 @@ async fn check_and_tell(app: &AppHandle) -> Result<Option<Update>, String> {
                         &[("version", &update.version)],
                     ))
                     .body(crate::lang::tr(if can_install() {
-                        "Open Settings › About to install it."
+                        "Open Settings › Support to install it."
                     } else {
-                        "Open Settings › About to download it."
+                        "Open Settings › Support to download it."
                     }))
                     .show();
             }

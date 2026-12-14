@@ -7,8 +7,10 @@
 //! protocol lines before `imap-codec` parses them, while leaving IMAP literal
 //! bodies (`{N}\r\n<N bytes>`) completely untouched.
 
-use imap_next::client::Client;
+use imap_next::client::{Client, CommandHandle};
 use imap_next::{Interrupt, State};
+use imap_types::auth::AuthenticateData;
+use imap_types::command::Command;
 
 /// Known server deviations to normalize into standard IMAP wire syntax.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -53,8 +55,22 @@ impl NormalizedClient {
         }
     }
 
-    pub(crate) fn inner_mut(&mut self) -> &mut Client {
-        &mut self.client
+    /// Forward the command queue to the inner client (see `conn.rs`).
+    pub(crate) fn enqueue_command(&mut self, command: Command<'static>) -> CommandHandle {
+        self.client.enqueue_command(command)
+    }
+
+    /// Forward the IDLE done command to the inner client (see `conn.rs`).
+    pub(crate) fn set_idle_done(&mut self) -> Option<CommandHandle> {
+        self.client.set_idle_done()
+    }
+
+    /// Forward the authenticate continuation to the inner client (see `conn.rs`).
+    pub(crate) fn set_authenticate_data(
+        &mut self,
+        data: AuthenticateData<'static>,
+    ) -> Result<CommandHandle, AuthenticateData<'static>> {
+        self.client.set_authenticate_data(data)
     }
 }
 

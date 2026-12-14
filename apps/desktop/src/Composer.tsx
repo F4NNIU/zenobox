@@ -23,6 +23,7 @@ import {
   fillPlaceholders,
   insertTemplateHtml,
   setDraftFrom,
+  addRoute,
   swapSignatureBlocks,
   textSignature,
   textToHtml,
@@ -43,14 +44,16 @@ import {
   toStoredHtml,
 } from "./images";
 import { type Template, type Written, useTemplateOnDraft } from "./templates";
+import { keepWindow } from "./background";
 import { fileKind, fileSize, laterDate } from "./format";
 import { Icon } from "./icons";
 import { type Anchor, anchorOf, Menu, type MenuEntry, type MenuRequest } from "./Menu";
 import { moveRecipient, recipientKey, type RecipientDrag, type RecipientField } from "./recipientMoves";
 import { useRecipientDrag } from "./useRecipientDrag";
 import { getPrefs } from "./prefs";
-import { type CommandId, commandOf, composing, compositionEnd, useShortcuts, withKey } from "./shortcuts";
+import { type CommandId, commandOf, useShortcuts, withKey } from "./shortcuts";
 import { t } from "./i18n";
+import { composing } from "./ime";
 import { Select } from "./SettingsControls";
 
 // The editor (Tiptap and ProseMirror) loads when a message is first written.
@@ -115,19 +118,28 @@ export function Composer({
   /** From the From menu: go and add another account. */
   onAddAccount?: () => void;
 }) {
+  // While it is open, the window is kept when it waits in the tray.
+  useEffect(() => {
+    void keepWindow(true);
+    return () => void keepWindow(false);
+  }, []);
   const [draft, setDraft] = useState<Draft | null>(null);
   /** The From menu, open. */
   const [fromMenu, setFromMenu] = useState<MenuRequest | null>(null);
   const [fields, setFields] = useState<Fields | null>(null);
   const [copies, setCopies] = useState(false);
   /** Where a chip just went, said out loud for those who cannot see it go. */
-  const [moved, setMoved] = useState("");
+  const [announcement, setAnnouncement] = useState("");
   const [status, setStatus] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   // What the daemon asked about before sending (send again to go anyway), and what was asked already.
   const [warnings, setWarnings] = useState<SendCheck[]>([]);
   const asked = useRef<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  // While the From address changes, the fields are locked: the move waits on
+  // the network, and a save made from a stale snapshot would lose typing.
+  const [switching, setSwitching] = useState(false);
+  const switchingRef = useRef(false);
   // "Remind me if no reply by" this time, once it has gone.
   const [remindAt, setRemindAt] = useState<number | null>(null);
   // Who it can go out from, and a new editor when that changes the text.
@@ -248,28 +260,59 @@ export function Composer({
    * draft there). Saved first, so it moves as the fields show it.
    */
   const changeFrom = async (identityId: number) => {
-    if (!draft || !fields) return;
+    if (!draft || !fields || switchingRef.current) return;
     // Of this account, or another, where the draft then goes.
     const next = [...identities, ...everyone.flat()].find((identity) => identity.id === identityId);
     if (!next) return;
     touchDraft(draft.id);
+    switchingRef.current = true;
+    setSwitching(true);
     setError(null);
     try {
-      if (!(await flush())) return;
       const old = currentSignature();
+      if (!(await flush())) return;
       const moved = await setDraftFrom(draft.id, next.id);
       const chosen = signatures.find((signature) => signature.id === next.signature_id) ?? null;
       const put = await signatureToPut(moved.id, chosen, next.signature);
       setDraft(moved);
-      setFields({
-        ...fields,
-        cc: formatRecipients(moved.cc),
-        bcc: formatRecipients(moved.bcc),
-        html: swapSignatureBlocks(fields.html, old, put),
-      });
+      // Take the fields as they are now, not as they were when the menu was
+      // clicked: nothing typed during the awaits is thrown away.
+      setFields((current) =>
+        current
+          ? {
+              ...current,
+              cc: formatRecipients(moved.cc),
+              bcc: formatRecipients(moved.bcc),
+              html: swapSignatureBlocks(current.html, old, put),
+            }
+          : current,
+      );
       setCopies((shown) => shown || moved.cc.length + moved.bcc.length > 0);
       setSignatureId(next.signature_id);
       setEditorKey((key) => key + 1);
+    } catch (failure) {
+      setError(String(failure));
+    } finally {
+      switchingRef.current = false;
+      setSwitching(false);
+    }
+  };
+
+  /** The offered switch, taken: the draft moves under the account written to, and the offer goes. */
+  const acceptOffer = async () => {
+    if (!draft?.offer) return;
+    await changeFrom(draft.offer.identity_id);
+  };
+
+  /** Declare the pair, and take the switch it names: "Always" says it all,
+   *  this draft too goes out from that address. */
+  const rememberOffer = async () => {
+    if (!draft?.offer) return;
+    const email = draft.offer.from.address ?? "";
+    try {
+      await addRoute(draft.account_id, draft.offer.identity_id);
+      setStatus(t("Mail written to {email} is now answered from it without asking.", { email }));
+      await changeFrom(draft.offer.identity_id);
     } catch (failure) {
       setError(String(failure));
     }
@@ -379,6 +422,7 @@ export function Composer({
   useShortcuts({ Escape: () => void close() }, { modal: true });
 
   const change = (name: keyof Fields) => (event: { target: { value: string } }) => {
+    if (switchingRef.current) return;
     setError(null);
     setWarnings([]);
     setFields((current) => (current ? { ...current, [name]: event.target.value } : current));
@@ -627,7 +671,7 @@ export function Composer({
   // deletes the draft, and 1–6 go to From, Subject, To, Cc, Bcc and the text.
   const keys = (event: KeyboardEvent) => {
     // The editor sends from its text itself (RichEditor), before its own keys.
-    if (event.defaultPrevented || composing(event.nativeEvent)) return;
+    if (event.defaultPrevented || composing(event)) return;
     const run: Partial<Record<CommandId, () => void>> = {
       send: () => void send(null, false),
       sendDone: () => void send(null, true),
@@ -653,19 +697,14 @@ export function Composer({
   // enclosing block). The link field keeps it, to cancel the link.
   const escape = (event: KeyboardEvent) => {
     // A link being typed, an open list of people, or the From menu takes Escape itself.
-    // An input method's Escape cancels its candidates, not the draft (see composing).
-    if (
-      event.key !== "Escape" ||
-      composing(event.nativeEvent) ||
-      (event.target as HTMLElement).closest(".link-input, .address-input.suggesting, .menu-layer")
-    )
+    if (event.key !== "Escape" || composing(event) || (event.target as HTMLElement).closest(".link-input, .address-input.suggesting, .menu-layer"))
       return;
     event.preventDefault();
     event.stopPropagation();
     void close();
   };
 
-  const locked = Boolean(draft?.sending) || busy;
+  const locked = Boolean(draft?.sending) || busy || switching;
   const hasRecipients = fields ? `${fields.to}${fields.cc}${fields.bcc}`.trim().length > 0 : false;
 
   /** A field as the words say it: To, Cc or Bcc. */
@@ -685,7 +724,7 @@ export function Composer({
     if (!next) return;
     setWarnings([]);
     setFields({ ...fields, to: next.to, cc: next.cc, bcc: next.bcc });
-    setMoved(t("{person} moved to {field}.", { person: who(drag), field: fieldName(to) }));
+    setAnnouncement(t("{person} moved to {field}.", { person: who(drag), field: fieldName(to) }));
   };
   const dragChip = useRecipientDrag({
     movable: !locked,
@@ -779,6 +818,30 @@ export function Composer({
           disabled={locked}
         />
       )}
+      {draft?.offer && !locked && (
+        <span className="composer-offer">
+          <button
+            type="button"
+            className="offer-switch"
+            title={t("This mail was written to {email}. Writing from it moves the draft to that account.", {
+              email: draft.offer.from.address ?? "",
+            })}
+            onClick={() => void acceptOffer()}
+          >
+            {t("Write from {email}", { email: draft.offer.from.address ?? "" })}
+          </button>
+          <button
+            type="button"
+            className="offer-always"
+            title={t("Mail written to {email} arrives here: answer it from there without asking next time.", {
+              email: draft.offer.from.address ?? "",
+            })}
+            onClick={() => void rememberOffer()}
+          >
+            {t("Always")}
+          </button>
+        </span>
+      )}
       {draft && (
         <button
           ref={fromButton}
@@ -817,7 +880,6 @@ export function Composer({
       aria-label={mode === "panel" ? t("Reply") : t("New message")}
       onKeyDown={keys}
       onKeyDownCapture={escape}
-      onCompositionEnd={compositionEnd}
     >
       {dragging && (
         <div className="composer-drop" aria-hidden>
@@ -944,13 +1006,14 @@ export function Composer({
             )}
             {/* Where a chip went, for those who cannot see it go. */}
             <span className="sr-only" aria-live="polite">
-              {moved}
+              {announcement}
             </span>
             <Suspense fallback={<p className="muted small">{t("Opening the editor…")}</p>}>
               <RichEditor
                 key={editorKey}
                 initial={fields.html}
                 onChange={(html) => {
+                  if (switchingRef.current) return;
                   setError(null);
                   setFields((current) => (current ? { ...current, html } : current));
                 }}

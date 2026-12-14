@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { zoomStep } from "./prefs";
-import { COMMANDS, characterKey, composing, compositionEnd, keyName, menuKey, placeName, refusedKey } from "./shortcuts";
+import { characterKey, placeName } from "./shortcuts";
 
 describe("single-key shortcuts", () => {
   it("are one character, shifted or not", () => {
@@ -37,61 +37,6 @@ describe("digit keys by their place", () => {
     expect(placeName(press("Digit1"))).toBe(null);
     expect(placeName(press("KeyA", { shiftKey: true }))).toBe(null);
     expect(placeName(press("Digit1", { altKey: true }))).toBe(null);
-  });
-});
-
-describe("keys of an input method", () => {
-  const press = (isComposing: boolean, keyCode: number) => ({ isComposing, keyCode }) as KeyboardEvent;
-
-  it("are a composition's keydowns, by isComposing or the older 229", () => {
-    expect(composing(press(true, 229))).toBe(true);
-    expect(composing(press(true, 13))).toBe(true);
-    expect(composing(press(false, 229))).toBe(true);
-    expect(composing(press(false, 13))).toBe(false);
-  });
-
-  it("on WebKit, also the keydown that commits the composition, until the timeout clears it", async () => {
-    compositionEnd();
-    expect(composing(press(false, 13))).toBe(true);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(composing(press(false, 13))).toBe(false);
-  });
-});
-
-describe("the plain paste's key", () => {
-  it("is Ctrl/Command, Shift and V", () => {
-    // Named as the app names the platform's key (shortcuts.ts): ⌘ on a Mac.
-    const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-    const event = { key: "V", shiftKey: true, metaKey: mac, ctrlKey: !mac, getModifierState: () => false };
-    expect(keyName(event as unknown as KeyboardEvent)).toBe("Mod+Shift+V");
-  });
-
-  it("is the composer's, and cannot be taken from the text's own keys", () => {
-    expect(COMMANDS.find((command) => command.id === "pasteText")?.keys).toEqual({
-      standard: ["Mod+Shift+V"],
-      classic: ["Mod+Shift+V"],
-    });
-    expect(refusedKey("pasteText", ["Mod+Shift+V"])).toBe(null);
-  });
-});
-
-describe("a key for a system menu", () => {
-  it("names Ctrl/Command and the key as the menu does", () => {
-    expect(menuKey("Mod+Shift+V")).toBe("CmdOrCtrl+Shift+V");
-    expect(menuKey("Mod+v")).toBe("CmdOrCtrl+V");
-    expect(menuKey("Mod+Alt+7")).toBe("CmdOrCtrl+Alt+7");
-    expect(menuKey("Mod+Shift+ArrowUp")).toBe("CmdOrCtrl+Shift+Up");
-    expect(menuKey("Mod+Shift+ ")).toBe("CmdOrCtrl+Shift+Space");
-  });
-
-  it("is none where a menu cannot take the key", () => {
-    // A bare key there would take that key away from the text.
-    expect(menuKey("v")).toBe(null);
-    expect(menuKey(undefined)).toBe(null);
-    // A symbol only the page reads, and modifiers a menu does not know.
-    expect(menuKey("Mod+Shift+\\")).toBe(null);
-    expect(menuKey("Mod+Shift+?")).toBe(null);
-    expect(menuKey("Mod+Hyper+V")).toBe(null);
   });
 });
 

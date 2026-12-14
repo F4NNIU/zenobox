@@ -1,5 +1,6 @@
-import { type RefObject, useEffect, useRef } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, type RefObject, useEffect, useRef } from "react";
 import { spoken, t } from "./i18n";
+import { composing as imeComposing } from "./ime";
 import type { IconName } from "./icons";
 import { type BaseSet, OTHER_APP_KEYS, baseOf } from "./keysets";
 import { type KeySet, getPrefs } from "./prefs";
@@ -34,6 +35,24 @@ const layers: Layer[] = [];
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 /** How the platform names the key behind "Mod+": Ctrl, or ⌘ on macOS. */
 export const MOD_KEY = isMac ? "⌘" : "Ctrl";
+
+// An input method (Chinese, Japanese…) sends compositionend before the Enter
+// that commits its text. That Enter must not answer a shortcut: remember it
+// for the rest of the tick, after which another Enter is an ordinary key.
+let justCommitted = false;
+
+/** An input method has just committed text: ignore the key that committed it. */
+export function compositionEnd() {
+  justCommitted = true;
+  setTimeout(() => {
+    justCommitted = false;
+  }, 0);
+}
+
+/** Whether a key belongs to an input method (or is the key that just committed one). */
+export function composing(event: KeyboardEvent | ReactKeyboardEvent): boolean {
+  return justCommitted || imeComposing(event);
+}
 
 export function useShortcuts(shortcuts: Shortcuts, options: { modal?: boolean } = {}) {
   const keys = useRef(shortcuts);
@@ -140,52 +159,12 @@ const FRENCH_KEYS: Record<string, string> = {
   Space: "Espace",
 };
 
-/** Key names in a text, as the app's language names them. */
+/** Key names in a text, as the app's language names them: Chinese keyboards keep Shift, Enter, Esc and the others. */
 const localKeys = (text: string) =>
   spoken() === "fr" ? text.replace(/\b(Shift|Delete|Backspace|Escape|Esc|Enter|Space)\b/g, (key) => FRENCH_KEYS[key]) : text;
 
 /** Keys shown by a sign or a shorter name. */
 const SHOWN: Record<string, string> = { " ": "Space", ArrowDown: "↓", ArrowUp: "↑", ArrowRight: "→", ArrowLeft: "←", Escape: "Esc" };
-
-/** The modifiers of a system menu's key, by the name used here. */
-const MENU_MODIFIERS: Record<string, string> = { Mod: "CmdOrCtrl", Shift: "Shift", Alt: "Alt" };
-
-/** The keys a system menu can carry, by the name used here. */
-const MENU_KEYS: Record<string, string> = {
-  " ": "Space",
-  ArrowDown: "Down",
-  ArrowLeft: "Left",
-  ArrowRight: "Right",
-  ArrowUp: "Up",
-  Backspace: "Backspace",
-  Delete: "Delete",
-  Enter: "Enter",
-  Escape: "Escape",
-  Tab: "Tab",
-};
-
-/**
- * A key as a system menu names it, for the Edit menu's plain paste: "Mod+Shift+V"
- * is "CmdOrCtrl+Shift+V". Null when a menu cannot take it — no key, no Ctrl/⌘
- * (a bare key there would take that key from the text), or a symbol only the
- * page reads — and the page answers the key alone.
- */
-export function menuKey(name: string | undefined): string | null {
-  if (name === undefined) return null;
-  const parts = name.split("+");
-  const key = parts.pop() ?? "";
-  // A menu item needs Ctrl/⌘: a bare key there would take that key from the text.
-  if (!parts.includes("Mod")) return null;
-  const modifiers: string[] = [];
-  for (const part of parts) {
-    const modifier = MENU_MODIFIERS[part];
-    if (modifier === undefined) return null;
-    modifiers.push(modifier);
-  }
-  const held = /^[a-z]$/i.test(key) ? key.toUpperCase() : /^\d$/.test(key) ? key : MENU_KEYS[key];
-  if (held === undefined) return null;
-  return [...modifiers, held].join("+");
-}
 
 /**
  * A key name as shown to people: "Mod" is Ctrl, or ⌘ on macOS, with a capital
@@ -198,28 +177,6 @@ function typing(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
-
-// A composition was committed just now: WebKit sends the committing keydown
-// after compositionend, when isComposing is already false. Cleared in a
-// timeout, after that keydown. One composition at a time, so one flag.
-let justCommitted = false;
-
-/**
- * A key an input method is working on: a composition's own keydowns
- * (isComposing, or the older 229 mark), and, on WebKit, the keydown that
- * commits it — compositionend fires before it there, so the flag above is
- * what catches it. From a React event, pass its `nativeEvent`: React's
- * copy leaves the composition state out.
- */
-export const composing = (event: KeyboardEvent) => event.isComposing || event.keyCode === 229 || justCommitted;
-
-/** On the input: remember a commitment for the keydown that follows it (see composing). */
-export const compositionEnd = () => {
-  justCommitted = true;
-  setTimeout(() => {
-    justCommitted = false;
-  });
-};
 
 export type CommandId =
   | "next"
@@ -248,7 +205,6 @@ export type CommandId =
   | "sendDone"
   | "attach"
   | "template"
-  | "pasteText"
   | "discard"
   | "toFrom"
   | "toSubject"
@@ -310,7 +266,6 @@ export const COMMANDS: Command[] = [
   { id: "sendDone", label: t("Send, and the conversation is Done"), icon: "send", part: "writing", keys: both("Mod+Shift+Enter"), typing: true },
   { id: "attach", label: t("Attach files"), icon: "paperclip", part: "writing", keys: both("Mod+Shift+A"), typing: true },
   { id: "template", label: t("Insert a template"), icon: "text", part: "writing", keys: both("Mod+Shift+T"), typing: true },
-  { id: "pasteText", label: t("Paste as plain text"), icon: "text", part: "writing", keys: both("Mod+Shift+V"), typing: true },
   { id: "discard", label: t("Discard the draft"), icon: "trash", part: "writing", keys: both("Mod+Shift+\\"), typing: true },
   { id: "toFrom", label: t("Go to From"), icon: "user", part: "writing", keys: both("Mod+1"), typing: true },
   { id: "toSubject", label: t("Go to Subject"), icon: "text", part: "writing", keys: both("Mod+2"), typing: true },
@@ -397,6 +352,7 @@ const TEXT_KEYS = [
   "Mod+Shift+7",
   "Mod+Shift+8",
   "Mod+Shift+9",
+  "Mod+Shift+V",
   "Mod+Alt+0",
   "Mod+Alt+1",
   "Mod+Alt+2",
@@ -524,7 +480,6 @@ function writing(): Line[] {
     { action: t("Send, and the conversation is Done"), ids: ["sendDone"] },
     { action: t("Attach files, in the composer"), ids: ["attach"] },
     { action: t("Insert a template, in the composer"), ids: ["template"] },
-    { action: t("Paste as plain text, in the composer"), ids: ["pasteText"] },
     { action: t("Discard the draft, in the composer"), ids: ["discard"] },
     { action: t("Go to From, Subject, To, Cc, Bcc, the text"), ids: ["toFrom", "toSubject", "toTo", "toCc", "toBcc", "toText"] },
     { action: t("Zoom in, zoom out, actual size"), ids: ["zoomIn", "zoomOut", "zoomReset"] },

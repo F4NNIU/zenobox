@@ -53,7 +53,9 @@ Run `zenobox <command> --json`. Every command prints one JSON object. Dates are 
 
 Start with `zenobox accounts --json`, then `zenobox folders --account-id <id> --json` to find the inbox.
 
-Search uses words (the last one also as the start of a word; Chinese text is split into words locally), `"a phrase"`, `-word`, `from:`, `to:`, `subject:`, `has:attachment`, `has:pdf` (or `image`, `document`, `spreadsheet`, `presentation`, `archive`), `filename:<part of a name>`, `is:unread`, `is:read`, `is:flagged`, `is:pinned`, `in:<folder>`, `before:YYYY-MM-DD` and `after:YYYY-MM-DD`. A message's whole text is searched only once it was opened in Zenobox. `search-server` asks the mail servers for the rest.
+**No accounts listed** (`"accounts": []`, with a `hint`), or not the one you need, does not mean the person has none: every account is closed to agents until its owner opens it. Ask with `zenobox request-access <LEVEL> --account <ADDRESS> --reason <WHY> --json`, at the level the task needs (read to read, triage for drafts and sorting, send to send). The person answers in the Zenobox app they already use, under Settings › Agents. Tell them you asked, then run `zenobox accounts --json` again once they have answered; don't ask again while a request waits, nor after they decline. Don't start another copy of Zenobox or add their accounts again: a second copy has none of their accounts.
+
+Search uses words (the last one also as the start of a word; Chinese text is indexed as overlapping character pairs), `"a phrase"`, `-word`, `from:`, `to:`, `subject:`, `has:attachment`, `has:pdf` (or `image`, `document`, `spreadsheet`, `presentation`, `archive`), `filename:<part of a name>`, `is:unread`, `is:read`, `is:flagged`, `is:pinned`, `in:<folder>`, `before:YYYY-MM-DD` and `after:YYYY-MM-DD`. A message's whole text is searched only once it was opened in Zenobox. `search-server` asks the mail servers for the rest.
 
 ## Commands
 "#;
@@ -62,6 +64,7 @@ Search uses words (the last one also as the start of a word; Chinese text is spl
 pub(crate) fn text() -> String {
     let mut text = INTRO.to_owned();
     for (access, heading) in [
+        (Access::Off, "Asking for access"),
         (Access::Read, "Read"),
         (Access::Triage, "Triage"),
         (Access::Send, "Send"),

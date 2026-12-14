@@ -154,20 +154,20 @@ async fn nothing_listening_is_a_connection_error() {
 }
 
 /// Against a real server, for example the Dovecot container from the spike:
-/// `REGARDS_TEST_IMAP=localhost:31993 REGARDS_TEST_IMAP_CA=ca.pem cargo test -p regards-imap -- --ignored`
+/// `ZENOBOX_TEST_IMAP=localhost:31993 ZENOBOX_TEST_IMAP_CA=ca.pem cargo test -p regards-imap -- --ignored`
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_server_sign_in() {
-    let address = std::env::var("REGARDS_TEST_IMAP").unwrap();
+    let address = std::env::var("ZENOBOX_TEST_IMAP").unwrap();
     let (host, port) = address.rsplit_once(':').unwrap();
-    let ca = std::fs::read(std::env::var("REGARDS_TEST_IMAP_CA").unwrap()).unwrap();
+    let ca = std::fs::read(std::env::var("ZENOBOX_TEST_IMAP_CA").unwrap()).unwrap();
     let tls = TlsOptions::platform().with_extra_roots_pem(&ca).unwrap();
     let server = ImapServer {
         host: host.into(),
         port: port.parse().unwrap(),
     };
-    let user = std::env::var("REGARDS_TEST_IMAP_USER").unwrap_or_else(|_| "regards-test".into());
-    let password = Secret::new(std::env::var("REGARDS_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
+    let user = std::env::var("ZENOBOX_TEST_IMAP_USER").unwrap_or_else(|_| "regards-test".into());
+    let password = Secret::new(std::env::var("ZENOBOX_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
     let check = verify_login(&server, &user, &password, &tls).await.unwrap();
     assert!(check.capabilities.iter().any(|c| c == "IMAP4REV1"));
     let error = verify_login(&server, &user, &Secret::new("definitely wrong"), &tls)
@@ -215,20 +215,20 @@ async fn lists_mailboxes_with_decoded_names_and_attributes() {
     );
 }
 
-/// Folder list of a real server: `REGARDS_TEST_IMAP=… REGARDS_TEST_IMAP_CA=… cargo test -- --ignored`
+/// Folder list of a real server: `ZENOBOX_TEST_IMAP=… ZENOBOX_TEST_IMAP_CA=… cargo test -- --ignored`
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_server_lists_mailboxes() {
-    let address = std::env::var("REGARDS_TEST_IMAP").unwrap();
+    let address = std::env::var("ZENOBOX_TEST_IMAP").unwrap();
     let (host, port) = address.rsplit_once(':').unwrap();
-    let ca = std::fs::read(std::env::var("REGARDS_TEST_IMAP_CA").unwrap()).unwrap();
+    let ca = std::fs::read(std::env::var("ZENOBOX_TEST_IMAP_CA").unwrap()).unwrap();
     let tls = TlsOptions::platform().with_extra_roots_pem(&ca).unwrap();
     let server = ImapServer {
         host: host.into(),
         port: port.parse().unwrap(),
     };
-    let user = std::env::var("REGARDS_TEST_IMAP_USER").unwrap_or_else(|_| "regards-test".into());
-    let password = Secret::new(std::env::var("REGARDS_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
+    let user = std::env::var("ZENOBOX_TEST_IMAP_USER").unwrap_or_else(|_| "regards-test".into());
+    let password = Secret::new(std::env::var("ZENOBOX_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
     let mut session = Session::login(&server, &user, &password, &tls).await.unwrap();
     let mailboxes = session.list_mailboxes().await.unwrap();
     session.logout().await;
@@ -240,18 +240,18 @@ async fn live_server_lists_mailboxes() {
 
 /// Message operations against a real server, as a fresh user.
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_server_message_operations() {
-    let address = std::env::var("REGARDS_TEST_IMAP").unwrap();
+    let address = std::env::var("ZENOBOX_TEST_IMAP").unwrap();
     let (host, port) = address.rsplit_once(':').unwrap();
-    let ca = std::fs::read(std::env::var("REGARDS_TEST_IMAP_CA").unwrap()).unwrap();
+    let ca = std::fs::read(std::env::var("ZENOBOX_TEST_IMAP_CA").unwrap()).unwrap();
     let tls = TlsOptions::platform().with_extra_roots_pem(&ca).unwrap();
     let server = ImapServer {
         host: host.into(),
         port: port.parse().unwrap(),
     };
     let user = format!("live-{}", std::process::id());
-    let password = Secret::new(std::env::var("REGARDS_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
+    let password = Secret::new(std::env::var("ZENOBOX_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
     let mut session = Session::login(&server, &user, &password, &tls).await.unwrap();
 
     let message = |n: u32, subject: &str| {
@@ -312,18 +312,18 @@ async fn live_server_message_operations() {
 
 /// IDLE push and clean stop against a real server.
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_server_idle_reports_new_mail_and_stops_cleanly() {
-    let address = std::env::var("REGARDS_TEST_IMAP").unwrap();
+    let address = std::env::var("ZENOBOX_TEST_IMAP").unwrap();
     let (host, port) = address.rsplit_once(':').unwrap();
-    let ca = std::fs::read(std::env::var("REGARDS_TEST_IMAP_CA").unwrap()).unwrap();
+    let ca = std::fs::read(std::env::var("ZENOBOX_TEST_IMAP_CA").unwrap()).unwrap();
     let tls = TlsOptions::platform().with_extra_roots_pem(&ca).unwrap();
     let server = ImapServer {
         host: host.into(),
         port: port.parse().unwrap(),
     };
     let user = format!("idle-{}", std::process::id());
-    let password = Secret::new(std::env::var("REGARDS_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
+    let password = Secret::new(std::env::var("ZENOBOX_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
     let mut watcher = Session::login(&server, &user, &password, &tls).await.unwrap();
     watcher.select(b"INBOX").await.unwrap();
 
@@ -366,18 +366,18 @@ async fn live_server_idle_reports_new_mail_and_stops_cleanly() {
 
 /// MOVE with COPYUID against a real server.
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_server_moves_messages_and_reports_their_new_uids() {
-    let address = std::env::var("REGARDS_TEST_IMAP").unwrap();
+    let address = std::env::var("ZENOBOX_TEST_IMAP").unwrap();
     let (host, port) = address.rsplit_once(':').unwrap();
-    let ca = std::fs::read(std::env::var("REGARDS_TEST_IMAP_CA").unwrap()).unwrap();
+    let ca = std::fs::read(std::env::var("ZENOBOX_TEST_IMAP_CA").unwrap()).unwrap();
     let tls = TlsOptions::platform().with_extra_roots_pem(&ca).unwrap();
     let server = ImapServer {
         host: host.into(),
         port: port.parse().unwrap(),
     };
     let user = format!("move-{}", std::process::id());
-    let password = Secret::new(std::env::var("REGARDS_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
+    let password = Secret::new(std::env::var("ZENOBOX_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
     let mut session = Session::login(&server, &user, &password, &tls).await.unwrap();
     session.create_mailbox(b"Archive").await.unwrap();
     for n in 1..=2 {
@@ -403,11 +403,11 @@ async fn live_server_moves_messages_and_reports_their_new_uids() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_server_deletes_exactly_the_messages_asked_for() {
-    let address = std::env::var("REGARDS_TEST_IMAP").unwrap();
+    let address = std::env::var("ZENOBOX_TEST_IMAP").unwrap();
     let (host, port) = address.rsplit_once(':').unwrap();
-    let ca = std::fs::read(std::env::var("REGARDS_TEST_IMAP_CA").unwrap()).unwrap();
+    let ca = std::fs::read(std::env::var("ZENOBOX_TEST_IMAP_CA").unwrap()).unwrap();
     let tls = TlsOptions::platform().with_extra_roots_pem(&ca).unwrap();
     let server = ImapServer {
         host: host.into(),
@@ -418,7 +418,7 @@ async fn live_server_deletes_exactly_the_messages_asked_for() {
         .unwrap()
         .subsec_nanos();
     let user = format!("delete-{}-{nanos}", std::process::id());
-    let password = Secret::new(std::env::var("REGARDS_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
+    let password = Secret::new(std::env::var("ZENOBOX_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
     let mut session = Session::login(&server, &user, &password, &tls).await.unwrap();
     for n in 1..=3 {
         session
@@ -439,11 +439,11 @@ async fn live_server_deletes_exactly_the_messages_asked_for() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_server_reports_changes_since_a_modseq_in_the_select() {
-    let address = std::env::var("REGARDS_TEST_IMAP").unwrap();
+    let address = std::env::var("ZENOBOX_TEST_IMAP").unwrap();
     let (host, port) = address.rsplit_once(':').unwrap();
-    let ca = std::fs::read(std::env::var("REGARDS_TEST_IMAP_CA").unwrap()).unwrap();
+    let ca = std::fs::read(std::env::var("ZENOBOX_TEST_IMAP_CA").unwrap()).unwrap();
     let tls = TlsOptions::platform().with_extra_roots_pem(&ca).unwrap();
     let server = ImapServer {
         host: host.into(),
@@ -454,7 +454,7 @@ async fn live_server_reports_changes_since_a_modseq_in_the_select() {
         .unwrap()
         .subsec_nanos();
     let user = format!("qresync-{}-{nanos}", std::process::id());
-    let password = Secret::new(std::env::var("REGARDS_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
+    let password = Secret::new(std::env::var("ZENOBOX_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
     let mut session = Session::login(&server, &user, &password, &tls).await.unwrap();
     assert!(session.qresync(), "Dovecot has QRESYNC and enables it");
     for n in 1..=4 {
@@ -512,12 +512,12 @@ async fn live_server_reports_changes_since_a_modseq_in_the_select() {
 }
 
 #[tokio::test]
-#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+#[ignore = "needs a real IMAP server (ZENOBOX_TEST_IMAP, ZENOBOX_TEST_IMAP_CA)"]
 async fn live_server_searches_text_people_flags_and_days() {
     use regards_imap::SearchTerm::{self, *};
-    let address = std::env::var("REGARDS_TEST_IMAP").unwrap();
+    let address = std::env::var("ZENOBOX_TEST_IMAP").unwrap();
     let (host, port) = address.rsplit_once(':').unwrap();
-    let ca = std::fs::read(std::env::var("REGARDS_TEST_IMAP_CA").unwrap()).unwrap();
+    let ca = std::fs::read(std::env::var("ZENOBOX_TEST_IMAP_CA").unwrap()).unwrap();
     let tls = TlsOptions::platform().with_extra_roots_pem(&ca).unwrap();
     let server = ImapServer {
         host: host.into(),
@@ -527,18 +527,19 @@ async fn live_server_searches_text_people_flags_and_days() {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap();
     let user = format!("search-{}-{}", std::process::id(), now.subsec_nanos());
-    let password = Secret::new(std::env::var("REGARDS_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
+    let password = Secret::new(std::env::var("ZENOBOX_TEST_IMAP_PASSWORD").unwrap_or_else(|_| "pass".into()));
     let mut session = Session::login(&server, &user, &password, &tls).await.unwrap();
     let messages: [(&[SystemFlag], &str); 3] = [
         (
             &[],
             "From: Lena <lena@example.net>\r\nTo: Bob <bob@example.test>\r\nSubject: Trip plans\r\n\
+             Message-ID: <trip-1@example.net>\r\n\
              Content-Type: text/plain; charset=utf-8\r\n\r\nWe climb the Matterhorn from Zermatt, near Täsch.\r\n",
         ),
         (
             &[SystemFlag::Seen, SystemFlag::Flagged],
             "From: Shop <billing@shop.example>\r\nTo: Ann <ann@example.test>\r\nCc: Bob <bob@example.test>\r\n\
-             Subject: Invoice\r\n\r\nYour invoice for October.\r\n",
+             Subject: Invoice\r\nMessage-ID: <xtrip-1@example.net>\r\n\r\nYour invoice for October.\r\n",
         ),
         (
             &[SystemFlag::Seen],
@@ -573,6 +574,12 @@ async fn live_server_searches_text_people_flags_and_days() {
     assert_eq!(find(&[Since(today - 1)]).await, all);
     assert!(find(&[Before(today - 1)]).await.is_empty());
     assert_eq!(find(&[]).await, all, "no terms: everything");
+    // That ID; a server may also give a longer one ending like it (Dovecot
+    // gives the invoice's), so callers check what they get.
+    let by_id = find(&[MessageId("trip-1@example.net".into())]).await;
+    assert!(by_id.contains(&trip), "{by_id:?}");
+    assert!(!by_id.contains(&lunch), "{by_id:?}");
+    assert!(find(&[MessageId("trip-2@example.net".into())]).await.is_empty());
     session.logout().await;
 }
 

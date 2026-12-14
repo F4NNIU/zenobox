@@ -32,7 +32,8 @@ import { type NewMail, type NotificationSettings, notificationSettings, setNotif
 import type { ServiceCheck } from "./mail";
 import { ACCOUNT_COLOURS, COLOUR_NAMES, type Prefs, ZOOMS, accountColour, accountLabel, setPrefs, usePrefs } from "./prefs";
 import { t } from "./i18n";
-import { MOD_KEY, commandHint, composing, compositionEnd } from "./shortcuts";
+import { composing } from "./ime";
+import { MOD_KEY, commandHint } from "./shortcuts";
 import { LinkRow, Option, Select, SubPageHead, Toggle } from "./SettingsControls";
 import { SignaturesPage } from "./SignaturesPage";
 import { blockSender, blockedSenders, senderImages, setSenderImages } from "./smart";
@@ -45,7 +46,7 @@ import { EraseEverything } from "./EraseEverything";
 import { TimeInput } from "./TimePicker";
 
 /** Where the project lives, for help and reports. */
-const PROJECT_URL = "https://github.com/lucienPochon/zenobox";
+const PROJECT_URL = "https://github.com/lucienPochon/regards";
 
 /**
  * General: how the app runs, what happens after a message leaves the list,
@@ -77,7 +78,7 @@ export function GeneralPage({ accounts }: { accounts: AccountSummary[] }) {
     <>
       <h3>{t("General")}</h3>
       {error && <p className="error" role="alert">{error}</p>}
-      <Option icon="text" label={t("Language")} description={t("Zenobox in English, in French or in Chinese. Like this computer: the language the computer is set to, when Zenobox speaks it.")}>
+      <Option icon="text" label={t("Language")} description={t("Zenobox in English, French or Simplified Chinese. Like this computer: the computer's language when it is one of these, English otherwise.")}>
         <Select
           label={t("Language")}
           value={prefs.language}
@@ -85,7 +86,7 @@ export function GeneralPage({ accounts }: { accounts: AccountSummary[] }) {
             { id: "system", label: t("Like this computer") },
             { id: "en", label: "English" },
             { id: "fr", label: "Français" },
-            { id: "zh-CN", label: "简体中文" },
+            { id: "zh", label: "简体中文" },
           ]}
           onChange={(language) => {
             setPrefs({ language });
@@ -1080,10 +1081,8 @@ function AutoCopyRow({ account, label }: { account: AccountSummary; label: strin
               setState("idle");
             }}
             onBlur={() => save(kind, address)}
-            onCompositionEnd={compositionEnd}
             onKeyDown={(event) => {
-              if (composing(event.nativeEvent)) return;
-              if (event.key === "Enter") event.currentTarget.blur();
+              if (event.key === "Enter" && !composing(event)) event.currentTarget.blur();
             }}
           />
         )}

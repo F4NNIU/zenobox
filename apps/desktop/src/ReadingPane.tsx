@@ -1,4 +1,4 @@
-import { type Ref, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, type Ref, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   type MailboxSummary,
   type MessageDetail,
@@ -30,6 +30,7 @@ import { openUrl } from "./background";
 import { useDark } from "./theme";
 import { SourceDialog } from "./SourceDialog";
 import { useShortcuts, withKey } from "./shortcuts";
+import { useSteadyScroll } from "./steadyScroll";
 import { appLocale, t, tn } from "./i18n";
 
 type Load = { state: "loading" } | { state: "ready"; detail: MessageDetail } | { state: "failed"; message: string };
@@ -78,7 +79,7 @@ function recipients(people: Person[]): string {
 
 /**
  * The open message and the rest of its conversation, oldest first, as cards.
- * Any card folds to one line from its sender name; the open one starts expanded.
+ * The open one is expanded; the others are one line each until clicked.
  */
 export function ReadingPane({
   item,
@@ -128,32 +129,11 @@ export function ReadingPane({
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set([item.id]));
   const prefs = usePrefs();
   const currentCard = useRef<HTMLLIElement>(null);
-  const scrollPane = useRef<HTMLDivElement>(null);
-  // A fold change holds the view still: the last card that starts at or above
-  // the view's top is remembered, then put back where it was before the change
-  // paints, so nothing the user is reading jumps (the styles.css tail spacer
-  // keeps the pane from clamping the position at the bottom).
-  const heldCard = useRef<{ card: HTMLElement; top: number } | null>(null);
-  const holdStill = useCallback(() => {
-    const pane = scrollPane.current;
-    if (!pane) return;
-    const viewTop = pane.getBoundingClientRect().top;
-    let kept: HTMLElement | null = null;
-    for (const card of pane.querySelectorAll<HTMLElement>(".mail-card")) {
-      if (card.getBoundingClientRect().top > viewTop) break;
-      kept = card;
-    }
-    if (kept) heldCard.current = { card: kept, top: kept.getBoundingClientRect().top };
-  }, []);
-  // Put the held card back before the fold change is painted.
-  useLayoutEffect(() => {
-    const held = heldCard.current;
-    if (!held) return;
-    heldCard.current = null;
-    if (!held.card.isConnected) return;
-    const pane = scrollPane.current;
-    if (pane) pane.scrollTop += held.card.getBoundingClientRect().top - held.top;
-  });
+  // The pane holds still while the conversation changes height (steadyScroll.ts).
+  const pane = useRef<HTMLDivElement>(null);
+  const threadList = useRef<HTMLOListElement>(null);
+  const threadEnd = useRef<HTMLDivElement>(null);
+  const threadRoom = useRef<HTMLDivElement>(null);
   const markedRead = useRef(false);
 
   // An opened message is marked read as Settings › General says: at once, after
@@ -245,6 +225,7 @@ export function ReadingPane({
       : [{ message, mailbox_id: mailboxId, mailbox_name: folder?.name ?? "", mailbox_role: folder?.role ?? null }];
 
   // Settings › General: older messages folded to one line, or all open.
+  const steady = useSteadyScroll({ pane, thread: threadList, end: threadEnd, room: threadRoom, roomy: entries.length > 1, live: load.state !== "failed" });
   const allIds = entries.map((entry) => entry.message.id).join(",");
   useEffect(() => {
     if (!prefs.collapseOlder && allIds) setExpanded(new Set(allIds.split(",").map(Number)));
@@ -255,11 +236,11 @@ export function ReadingPane({
     entries.length > 1
       ? {
           openAll: () => {
-            holdStill();
+            steady.hold(item.id);
             setExpanded(new Set(entries.map((entry) => entry.message.id)));
           },
           foldOlder: () => {
-            holdStill();
+            steady.hold(item.id);
             setExpanded(new Set([item.id]));
           },
           // Every message's text, oldest first; one that cannot be loaded is left out.
@@ -272,8 +253,9 @@ export function ReadingPane({
       : undefined;
   useShortcuts(conversation ? { openAll: conversation.openAll, foldOlder: conversation.foldOlder } : {});
 
+  // A card opened or folded keeps its head where it was on screen.
   const toggle = (id: number) => {
-    holdStill();
+    steady.hold(id);
     setExpanded((now) => {
       const next = new Set(now);
       if (next.has(id)) next.delete(id);
@@ -281,6 +263,7 @@ export function ReadingPane({
       return next;
     });
   };
+  useLayoutEffect(steady.settle, [expanded, drafts.length, entries.length, steady.settle]);
 
   const tool = (action: Action) => (
     <button
@@ -350,7 +333,7 @@ export function ReadingPane({
           </button>
         )}
       </header>
-      <div className="reader-scroll" ref={scrollPane}>
+      <div className="reader-scroll" ref={pane}>
         <h1 className="reader-subject">{subject}</h1>
         {labels.length > 0 && (
           <div className="reader-labels" aria-label={t("Labels")}>
@@ -370,7 +353,7 @@ export function ReadingPane({
         {load.state === "failed" ? (
           <p className="error reader-error" role="alert">{load.message}</p>
         ) : (
-          <ol className="thread">
+          <ol className="thread" ref={threadList}>
             {entries.map((entry) => {
               const current = entry.message.id === item.id;
               return (
@@ -415,12 +398,16 @@ export function ReadingPane({
             ))}
           </ul>
         )}
+        <div ref={threadEnd} />
+        {/* Room for the last message to be read from the top, as the others can. */}
+        <div ref={threadRoom} className="reader-room" aria-hidden="true" />
       </div>
     </section>
   );
 }
 
-function ThreadMessage({
+/** One message of a conversation: folded to a line, or open with its head and body. Exported for its tests. */
+export function ThreadMessage({
   ref,
   entry,
   accountId,
@@ -443,7 +430,7 @@ function ThreadMessage({
   expanded: boolean;
   /** In another folder than the open message (a reply in Sent, say). */
   otherFolder: boolean;
-  /** Expand or collapse this card, from its sender name. */
+  /** Expand or collapse: every card folds, the only one of a conversation too (#400). */
   onToggle: () => void;
   actionsFor: (target: Target) => Action[];
   onPalette: Palette;
@@ -470,37 +457,16 @@ function ThreadMessage({
   const frame = useRef<HTMLIFrameElement>(null);
   const [frameHeight, setFrameHeight] = useState<number | null>(null);
   const [linkGoes, setLinkGoes] = useState<string | null>(null);
-  // The frame reports its real height in steps; each step moves everything below
-  // the frame. When the frame sits wholly above the view, scroll by the change
-  // before it paints, so what the user reads holds still instead of jumping.
-  const pendingShift = useRef<{ pane: HTMLElement; by: number } | null>(null);
-  const queueShift = (grown: number) => {
-    const el = frame.current;
-    const pane = el?.closest<HTMLElement>(".reader-scroll");
-    if (!el || !pane) return;
-    const rect = el.getBoundingClientRect();
-    const by = grown - rect.height;
-    if (by !== 0 && rect.bottom <= pane.getBoundingClientRect().top) pendingShift.current = { pane, by };
-    else pendingShift.current = null;
-  };
-  useLayoutEffect(() => {
-    const shift = pendingShift.current;
-    if (!shift) return;
-    pendingShift.current = null;
-    shift.pane.scrollTop += shift.by;
-  }, [frameHeight]);
   useEffect(() => setLinkGoes(null), [entry.message.id]);
   useEffect(() => {
     const heard = (event: MessageEvent) => {
       if (!frame.current || event.source !== frame.current.contentWindow) return;
-      const data = event.data as { regardsMailHeight?: unknown; regardsMailKey?: unknown; regardsMailLink?: unknown } | null;
-      const height = data?.regardsMailHeight;
+      const data = event.data as { zenoboxMailHeight?: unknown; zenoboxMailKey?: unknown; zenoboxMailLink?: unknown } | null;
+      const height = data?.zenoboxMailHeight;
       if (typeof height === "number" && Number.isFinite(height)) {
-        const next = Math.min(Math.max(Math.ceil(height), 40), MAX_FRAME_HEIGHT);
-        queueShift(next);
-        setFrameHeight(next);
+        setFrameHeight(Math.min(Math.max(Math.ceil(height), 40), MAX_FRAME_HEIGHT));
       }
-      const key = data?.regardsMailKey as Record<string, unknown> | undefined;
+      const key = data?.zenoboxMailKey as Record<string, unknown> | undefined;
       if (key && typeof key.key === "string") {
         // As if pressed here: the shortcuts decide, as for any key.
         window.dispatchEvent(
@@ -516,8 +482,8 @@ function ThreadMessage({
           }),
         );
       }
-      if (data && "regardsMailLink" in data) {
-        const goes = data.regardsMailLink;
+      if (data && "zenoboxMailLink" in data) {
+        const goes = data.zenoboxMailLink;
         setLinkGoes(typeof goes === "string" ? goes.slice(0, 2048) : null);
       }
     };
@@ -565,7 +531,7 @@ function ThreadMessage({
 
   if (!expanded) {
     return (
-      <li className="mail-card collapsed" ref={ref}>
+      <li className="mail-card collapsed" ref={ref} data-message={message.id}>
         <button type="button" className="mail-line" aria-expanded={false} onClick={onToggle}>
           <Avatar person={message.from} size="sm" />
           <span className={message.seen ? "who" : "who unread"}>{personName(message.from)}</span>
@@ -653,73 +619,67 @@ function ThreadMessage({
   };
   const to = ready?.to ?? [];
   const cc = ready?.cc ?? [];
+  const who = (
+    <>
+      <strong>{personName(message.from)}</strong>
+      {ready && (to.length > 0 || cc.length > 0) && (
+        <span className="mail-to">
+          {t("to")} <span className="people">{recipients([...to, ...cc])}</span>
+        </span>
+      )}
+    </>
+  );
+
+  // The head of an open card folds it, as the line of a folded one opens it,
+  // except on its own controls: the sender's card, the details, the ⋯ menu.
+  const foldFromHead = (event: MouseEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest("button, a, input")) return;
+    // Text selected in the head (to copy an address or a date) is not a click to fold.
+    if (window.getSelection()?.toString()) return;
+    onToggle();
+  };
 
   return (
-    <li className="mail-card" ref={ref}>
-      <div className="mail-head" onClick={onToggle}>
+    <li className="mail-card" ref={ref} data-message={message.id}>
+      {/* The folding is the sender's button's too, for the keyboard; this is the pointer's larger target. */}
+      <div className="mail-head foldable" onClick={foldFromHead}>
         {onSender && message.from ? (
           <button
             type="button"
             className="mail-avatar"
             title={t("About the sender")}
             aria-label={`About ${personName(message.from)}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              message.from && onSender(anchorOf(event.currentTarget), message.id, message.from);
-            }}
+            onClick={(event) => message.from && onSender(anchorOf(event.currentTarget), message.id, message.from)}
           >
             <Avatar person={message.from} size="sm" />
           </button>
         ) : (
           <Avatar person={message.from} size="sm" />
         )}
-        <button
-          type="button"
-          className="mail-who"
-          aria-expanded={true}
-          title={message.from?.address ?? undefined}
-        >
-          <strong>{personName(message.from)}</strong>
-          {ready && (to.length > 0 || cc.length > 0) && (
-            <span className="mail-to">
-              {t("to")} <span className="people">{recipients([...to, ...cc])}</span>
-            </span>
-          )}
+        <button type="button" className="mail-who" aria-expanded onClick={onToggle} title={message.from?.address ?? undefined}>
+          {who}
         </button>
         {ready && (
           <button
             type="button"
-            className="icon-btn small details-toggle"
+            className={details ? "icon-btn small details-toggle open" : "icon-btn small details-toggle"}
             aria-expanded={details}
             aria-controls={`mail-details-${message.id}`}
             title={details ? t("Hide details") : t("Show details")}
             aria-label={details ? t("Hide details") : t("Show details")}
-            onClick={(event) => {
-              event.stopPropagation();
-              setDetails(!details);
-            }}
+            onClick={() => setDetails(!details)}
           >
             <Icon name="chevronDown" size={12} />
           </button>
         )}
         <time className="when">{when}</time>
-        <button
-          type="button"
-          className="icon-btn small"
-          title={withKey(t("More"), "commands")}
-          aria-label={t("More")}
-          aria-haspopup="dialog"
-          onClick={(event) => {
-            event.stopPropagation();
-            more();
-          }}
-        >
+        <button type="button" className="icon-btn small" title={withKey(t("More"), "commands")} aria-label={t("More")} aria-haspopup="dialog" onClick={more}>
           <Icon name="more" size={15} />
         </button>
       </div>
       {details && ready && <Details detail={ready} id={`mail-details-${message.id}`} />}
       {source && (
-        <SourceDialog messageId={message.id} subject={message.subject || "(no subject)"} mailboxId={message.mailbox_id ?? 0} threadSize={message.thread_size ?? 0} onClose={() => setSource(false)} />
+        <SourceDialog messageId={message.id} subject={message.subject || "(no subject)"} mailboxId={entry.mailbox_id} threadSize={0} onClose={() => setSource(false)} />
       )}
       <div className="mail-body">
         {load.state === "loading" && <p className="muted">{t("Opening…")}</p>}
@@ -857,8 +817,6 @@ function Details({ detail, id }: { detail: MessageDetail; id: string }) {
       {row(t("Cc"), detail.cc)}
       <dt>{t("Date")}</dt>
       <dd>{new Date(message.sent_at ?? message.received_at).toLocaleString(appLocale())}</dd>
-      <dt>{t("Subject")}</dt>
-      <dd>{message.subject.trim() || t("(no subject)")}</dd>
     </dl>
   );
 }

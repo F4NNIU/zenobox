@@ -55,9 +55,11 @@ const MIGRATIONS: &[M<'static>] = &[
     M::up(include_str!("../migrations/0044_calendar_method.sql")),
     M::up(include_str!("../migrations/0045_undo_outcome.sql")),
     M::up(include_str!("../migrations/0046_agent_sends.sql")),
-    M::up(include_str!("../migrations/0047_mailbox_full_check.sql")),
-    M::up(include_str!("../migrations/0048_mailbox_last_seen_exists.sql")),
-    M::up(include_str!("../migrations/0049_mailbox_backfilled.sql")),
+    M::up(include_str!("../migrations/0047_forward_thread.sql")),
+    M::up(include_str!("../migrations/0048_awaits_target.sql")),
+    M::up(include_str!("../migrations/0049_draft_auto_copy.sql")),
+    M::up(include_str!("../migrations/0050_account_routes.sql")),
+    M::up(include_str!("../migrations/0051_access_requests.sql")),
 ];
 
 /// Backups kept before older ones are deleted.

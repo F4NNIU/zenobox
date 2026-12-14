@@ -29,8 +29,9 @@ import { AppMark } from "./AppMark";
 import { useDialogFocus } from "./dialogFocus";
 import { Icon } from "./icons";
 import { OauthWaiting, PROVIDERS, useOauth } from "./OauthSignIn";
-import { composing, compositionEnd, useShortcuts } from "./shortcuts";
+import { useShortcuts } from "./shortcuts";
 import { t } from "./i18n";
+import { composing } from "./ime";
 import { PortInput, SecretInput } from "./Fields";
 import { Choice as Radios } from "./SettingsControls";
 
@@ -505,13 +506,12 @@ export function AddAccount({
   const close =
     onClose && step.kind !== "checking" ? (step.kind === "ready" ? () => onDone(step.account) : onClose) : undefined;
   const escape = (event: KeyboardEvent) => {
-    // An input method's Escape cancels its candidates, not the dialog (see composing).
-    if (event.key !== "Escape" || event.defaultPrevented || composing(event.nativeEvent) || !onClose) return;
+    if (event.key !== "Escape" || event.defaultPrevented || composing(event) || !onClose) return;
     event.preventDefault();
     close?.();
   };
   return (
-    <section className="signup-card" aria-label={t("Add an email account")} onKeyDown={escape} onCompositionEnd={compositionEnd}>
+    <section className="signup-card" aria-label={t("Add an email account")} onKeyDown={escape}>
       {step.kind !== "ready" && (
         <div className="signup-top">
           {backable || (step.kind === "address" && onCancel) ? (
@@ -964,7 +964,9 @@ function CheckLine({
   const what =
     found.reason === "tls"
       ? t("No secure connection on port {port}", { port })
-      : found.reason === "not_imap"
+      : found.reason === "no_common_encryption"
+        ? t("The server on port {port} offers only encryption Zenobox doesn't support", { port })
+        : found.reason === "not_imap"
         ? server === "imap"
           ? t("What answers on port {port} isn't a server for receiving mail", { port })
           : t("What answers on port {port} isn't a server for sending mail", { port })
@@ -1112,6 +1114,20 @@ function Recover({
       choices = (
         <>
           <Choice main icon="settings" title={t("Check the servers")} detail={sending ? t("Try the other encryption setting.") : t("A name or port may be off.")} onClick={() => onServers(check.server)} />
+          <Choice icon="refresh" title={t("Try again")} detail={t("On a public network, a second try may work.")} onClick={onRetry} />
+        </>
+      );
+      break;
+    case "no_common_encryption":
+      // Not the certificate: the server offers only kinds Zenobox does not use (TLS 1.2 with DHE, or
+      // older). A network in the way can end the handshake the same way, before any key is agreed.
+      title = sending
+        ? t("The sending server uses a kind of encryption Zenobox doesn't support")
+        : t("{where} uses a kind of encryption Zenobox doesn't support", { where });
+      lead = t("The server offered only older kinds of encryption, which Zenobox doesn't use, or something on the network blocked the secure connection. Your provider may have another server name for mail apps.");
+      choices = (
+        <>
+          <Choice main icon="settings" title={t("Check the servers")} detail={t("Another server name or port may work.")} onClick={() => onServers(check.server)} />
           <Choice icon="refresh" title={t("Try again")} detail={t("On a public network, a second try may work.")} onClick={onRetry} />
         </>
       );
