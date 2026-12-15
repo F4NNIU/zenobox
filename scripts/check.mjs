@@ -74,6 +74,10 @@ const check = (group, name, command, { cwd = root, needs } = {}) => checks.push(
 // and runs whatever changed.
 check("Brand", "The contract holds", "node scripts/brand.mjs");
 
+// The WebView's invoke names must all be in the Tauri handler. A missing one
+// fails only at runtime ("Command ... not found"), which no compiler sees.
+check("Commands", "Every invoke is registered", "node scripts/commands.mjs");
+
 if (touches(areas.rust) || touches(areas.desktop)) check("Versions", "One version everywhere", "node scripts/check-version.mjs", { cwd: desktop });
 if (touches(areas.rust)) {
   // CI also sets RUSTFLAGS=-D warnings. Not here: it would build every
