@@ -128,10 +128,23 @@ export const ERRORS_ALONE = [
   "an address has non-ASCII characters, which this server cannot take",
   "the server did not confirm the message in time; it may or may not have been sent",
   "the server sent unexpected data when starting encryption",
+  // Contacts (ADR-0022).
+  "the contacts server refused the user name or password",
+  "no contacts server was found for this account: enter its address",
+  "the contacts server has no address books",
+  "that address is not a contacts (CardDAV) server",
+  "the contacts server did not send the cards it listed",
+  "the password for the contacts server is missing: enter it again",
+  "enter the password of the contacts server",
+  "this account has no contacts server",
+  "this file holds no contacts",
+  // Files the person chose.
+  "give the file's full path",
+  "that is not a file",
 ];
 
 /** What the service was doing when a server did not answer in time. */
-export const WAITED_FOR = ["connecting", "starting TLS", "waiting for the server greeting", "sending the message"];
+export const WAITED_FOR = ["connecting", "starting TLS", "waiting for the server greeting", "sending the message", "contacts server"];
 
 /** The service's errors that name something, or end with what a server or the system said. */
 const ERRORS: [RegExp, (match: RegExpExecArray) => string][] = [
@@ -166,6 +179,13 @@ const ERRORS: [RegExp, (match: RegExpExecArray) => string][] = [
     (m) => t("the connection was lost while the server was accepting the message ({problem}); it may or may not have been sent", { problem: wrong(m[1]) }),
   ],
   [/^the connection was lost: (.*)$/s, (m) => t("the connection was lost: {problem}", { problem: wrong(m[1]) })],
+  // Contacts (ADR-0022).
+  [/^(.+) offers no contacts server that Regards can use$/, (m) => t("{provider} offers no contacts server that Regards can use", { provider: m[1] })],
+  [/^the contacts server answered with an error \((\d+)\)$/, (m) => t("the contacts server answered with an error ({status})", { status: m[1] })],
+  [/^a contacts file is limited to (\d+) MB$/, (m) => t("a contacts file is limited to {size} MB", { size: m[1] })],
+  // Files the person chose: what the system said stays in its own words.
+  [/^cannot open the file: (.*)$/s, (m) => t("cannot open the file: {problem}", { problem: m[1] })],
+  [/^cannot read the file: (.*)$/s, (m) => t("cannot read the file: {problem}", { problem: m[1] })],
 ];
 
 function wrong(text: string): string {

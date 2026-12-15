@@ -48,6 +48,9 @@ describe("what the background service writes", () => {
 
 /** One of each error the service writes, word for word as its sources do. */
 const ERRORS_SEEN = [
+  "this file holds no contacts",
+  "a contacts file is limited to 64 MB",
+  "cannot read the file: Access is denied. (os error 5)",
   "the saved password is missing; remove the account and add it again",
   "the server refused the recipient tomas@herrera-tiles.example: the server said 550 5.1.1 no such mailbox",
   "the server refused the recipient tomas@herrera-tiles.example",
@@ -74,6 +77,9 @@ const ERRORS_SEEN = [
   "the message is larger than the server accepts (30000 KB, at most 25600 KB)",
   "the connection was lost while the server was accepting the message (broken pipe); it may or may not have been sent",
   "the connection was lost: broken pipe",
+  "Microsoft offers no contacts server that Regards can use",
+  "the contacts server answered with an error (500)",
+  "the server did not answer in time (contacts server)",
 ];
 
 describe("what went wrong, as the background service says it", () => {
