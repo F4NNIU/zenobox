@@ -1,4 +1,4 @@
--- mail.db migration 55: contacts read from the person's CardDAV server
+-- mail.db migration 52: contacts read from the person's CardDAV server
 -- (ADR-0022), read-only.
 --
 -- `contact_sources`: a mail account's contacts server, at most one.

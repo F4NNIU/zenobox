@@ -1,8 +1,8 @@
-//! Contacts read from the person's CardDAV server (migration 0055,
+//! Contacts read from the person's CardDAV server (migration 0052,
 //! ADR-0022): each mail account's server, its address books, and their
 //! cards as the server sent them, with what Regards shows of each. An
 //! account may also hold books imported from `.vcf` files (migration
-//! 0056), which no server syncs.
+//! 0053), which no server syncs.
 //!
 //! In the app every book serves every account: contacts are the person's.
 //! For agents, only the books of accounts open to them (`accounts`).

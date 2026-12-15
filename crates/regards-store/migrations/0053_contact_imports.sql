@@ -1,4 +1,4 @@
--- mail.db migration 56: contacts imported from a .vcf file (ADR-0022), for
+-- mail.db migration 53: contacts imported from a .vcf file (ADR-0022), for
 -- people whose provider has no contacts server Regards can use: exported
 -- from Google Contacts, Outlook or a phone.
 --

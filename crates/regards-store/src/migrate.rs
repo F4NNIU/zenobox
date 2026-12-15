@@ -67,13 +67,14 @@ const MIGRATIONS: &[M<'static>] = &[
     M::up(include_str!("../migrations/0052_draft_auto_copy.sql")),
     M::up(include_str!("../migrations/0053_account_routes.sql")),
     M::up(include_str!("../migrations/0054_access_requests.sql")),
-    // Upstream's contacts migrations were numbered 52/53, positions the fork
-    // already used for draft_auto_copy/account_routes/access_requests (and
-    // before that 47-49 for its own mailbox fixes). They are renumbered to the
-    // next free slots and appended: a released database at user_version 54
-    // must still run them, or it silently lacks the contacts tables.
-    M::up(include_str!("../migrations/0055_contacts.sql")),
-    M::up(include_str!("../migrations/0056_contact_imports.sql")),
+    // Upstream's contacts migrations keep their upstream file names and text
+    // (0052/0053), so a later sync of those files merges word for word. Their
+    // *positions* here are after the fork's own: the fork already used 47-54
+    // (its mailbox fixes, then the same migrations upstream calls 47-51).
+    // user_version counts positions, not names, so the files must stay here —
+    // a released database at 54 still has to run them, or it lacks contacts.
+    M::up(include_str!("../migrations/0052_contacts.sql")),
+    M::up(include_str!("../migrations/0053_contact_imports.sql")),
 ];
 
 /// Backups kept before older ones are deleted.
@@ -183,9 +184,9 @@ mod tests {
                 .unwrap();
             assert_eq!(exists, 1, "{table}.{column} arrives with the later migrations");
         }
-        // The contacts migrations were renumbered after the fork's released
-        // positions. A database at user_version 49 must still gain all four
-        // tables and the import column, or upgrading loses contacts silently.
+        // The contacts files sit after the fork's released positions. A
+        // database at user_version 49 must still gain all four tables and the
+        // import column, or upgrading loses contacts silently.
         for table in ["contact_sources", "address_books", "contacts", "contact_emails"] {
             let exists: i64 = conn
                 .query_row(
@@ -203,7 +204,7 @@ mod tests {
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(imported_at, 1, "the renumbered import migration ran");
+        assert_eq!(imported_at, 1, "the contacts import migration ran");
         assert_eq!(std::fs::read_dir(&backups).unwrap().count(), 1, "backed up first");
     }
 
@@ -435,8 +436,9 @@ mod tests {
         let backups = temp.path().join("backups");
         let mut conn = Connection::open(temp.path().join("mail.db")).unwrap();
         conn.pragma_update(None, "foreign_keys", true).unwrap();
-        // Position 55 is the contacts migration (upstream's 52, renumbered);
-        // 56 is the import migration this test exercises by upgrading to latest.
+        // Position 55 is the contacts migration (file 0052_contacts.sql, kept
+        // under upstream's name); 56 is the import migration this test brings
+        // in by upgrading to latest. user_version counts positions here.
         run(&Migrations::from_slice(&MIGRATIONS[..55]), &mut conn, &backups).unwrap();
         conn.execute_batch(
             "INSERT INTO accounts (id, display_name, email, auth_kind, username, secret_key, imap_host, imap_port, \
