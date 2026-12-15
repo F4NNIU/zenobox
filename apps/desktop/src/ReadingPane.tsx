@@ -461,12 +461,12 @@ export function ThreadMessage({
   useEffect(() => {
     const heard = (event: MessageEvent) => {
       if (!frame.current || event.source !== frame.current.contentWindow) return;
-      const data = event.data as { zenoboxMailHeight?: unknown; zenoboxMailKey?: unknown; zenoboxMailLink?: unknown } | null;
-      const height = data?.zenoboxMailHeight;
+      const data = event.data as { regardsMailHeight?: unknown; regardsMailKey?: unknown; regardsMailLink?: unknown } | null;
+      const height = data?.regardsMailHeight;
       if (typeof height === "number" && Number.isFinite(height)) {
         setFrameHeight(Math.min(Math.max(Math.ceil(height), 40), MAX_FRAME_HEIGHT));
       }
-      const key = data?.zenoboxMailKey as Record<string, unknown> | undefined;
+      const key = data?.regardsMailKey as Record<string, unknown> | undefined;
       if (key && typeof key.key === "string") {
         // As if pressed here: the shortcuts decide, as for any key.
         window.dispatchEvent(
@@ -482,8 +482,8 @@ export function ThreadMessage({
           }),
         );
       }
-      if (data && "zenoboxMailLink" in data) {
-        const goes = data.zenoboxMailLink;
+      if (data && "regardsMailLink" in data) {
+        const goes = data.regardsMailLink;
         setLinkGoes(typeof goes === "string" ? goes.slice(0, 2048) : null);
       }
     };
