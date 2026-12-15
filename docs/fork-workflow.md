@@ -6,7 +6,7 @@ The short version: **sync in small, thematic steps; merge, never rebase; run the
 
 ## Why
 
-The fork carries a rename layer (branding, binary name, icons, French strings) across roughly 200 files, plus Zenobox-only features. Every upstream commit that touches those files can conflict. The later a sync is left, the more conflicts pile up at once. At the end of 2026 the merge base was a month behind and upstream was 97 commits ahead — a single merge of that size is hard to review and hard to untangle.
+The fork differs from upstream for two reasons only: a small brand contract (data directory, bundle identity, binary and sidecar names, link schemes, icons, and the words the system shows) in thirty-eight files, and Zenobox-only features and infrastructure (`scripts/`, `website/`, `docs/fork-workflow.md`). Every upstream commit that touches those files can conflict. The later a sync is left, the more conflicts pile up at once. At the end of 2026 the merge base was a month behind and upstream was 97 commits ahead — a single merge of that size is hard to review and hard to untangle.
 
 Syncing one theme at a time (CI, then dependencies, then a feature) keeps each pull request to a few dozen files and keeps conflicts at a theme boundary instead of everywhere.
 
@@ -18,7 +18,7 @@ Three long-lived tracks and three kinds of short-lived branch:
 |---|---|---|
 | `upstream/main` | Read-only mirror of the upstream repo. | Never commit here. Only `git fetch upstream`. |
 | `main` | Integration branch for the fork. | Where short-lived branches land, via pull request. |
-| `release/x.y.z-fork.N` | A production release. | Cut from `main` at release time; see [releasing.md](releasing.md). |
+| `release/x.y.z` | A production release. | Cut from `main` at release time; see [releasing.md](releasing.md). |
 
 | Short-lived | Created from | Merged back into |
 |---|---|---|
@@ -48,13 +48,13 @@ Do one theme at a time. For a theme T:
    ```
 3. **Branch** — `git switch main && git pull && git switch -c sync/<theme>`.
 4. **Bring the work in** — either `git merge upstream/<branch>` for a coherent upstream branch, or `git cherry-pick <sha>...` for a handful of commits. Prefer a whole branch when it exists: it carries its own tests and commit messages.
-5. **Resolve conflicts in two passes** — first the rename layer, then any real feature changes (see below).
+5. **Resolve conflicts in two passes** — first the brand contract, then any real feature changes (see below).
 6. **Run the local gate** — `node scripts/check.mjs --all`. This is the same set of checks CI will run (fmt, clippy with `-D warnings`, tests, version consistency, npm audit, `cargo deny`). A green local run is what should be pushed.
 7. **Push and open a PR** into `main`, one theme per PR. Let CI confirm.
 
 If CI fails on something the local gate did not catch, that is a signal to improve the gate, not just to fix the line. The `ptr_arg` clippy error in December 2026 was exactly the "local Rust older than CI" case that [`check.mjs`](../scripts/check.mjs) is built to flag.
 
-## Conflicts and the rename layer
+## Conflicts and the brand contract
 
 Turn on `rerere` once, in the fork clone:
 
@@ -63,7 +63,7 @@ git config rerere.enabled true
 git config rerere.autoUpdate true
 ```
 
-The first time a "upstream change + Zenobox rename" conflict is resolved by hand, Git records the resolution. The next time the same hunk conflicts, Git applies the previous resolution automatically. This is the single most useful setting for a long-lived fork with a rename layer.
+The first time a "upstream change + Zenobox name" conflict is resolved by hand, Git records the resolution. The next time the same hunk conflicts, Git applies the previous resolution automatically. This is the single most useful setting for a long-lived fork with a brand contract.
 
 ## The brand is a contract
 
