@@ -67,9 +67,9 @@ The first time a "upstream change + Zenobox rename" conflict is resolved by hand
 
 ## The brand is a contract
 
-Zenobox differs from upstream in nineteen files, and [`scripts/brand.json`](../scripts/brand.json) lists every one of them with the values that must not move: the folder a database lives in and the variable that moves it, the identity the system knows (bundle id, product name, window title, update source, link schemes), the icons, and the few words a menu, tray, notification or update shows. `node scripts/brand.mjs` proves each promise, `node scripts/check.mjs` runs it first, and CI runs the same script.
+Zenobox differs from upstream in thirty-eight files (plus the icon set), and [`scripts/brand.json`](../scripts/brand.json) lists every one of them with the values that must not move: the folder a database lives in and the variable that moves it, the identity the system knows (bundle id, product name, window title, update source, link schemes), the sidecar and binary names, the command an agent runs, the icons, and the few words a menu, tray, notification or update shows. `node scripts/brand.mjs` proves each promise, `node scripts/check.mjs` runs it first, and CI runs the same script.
 
-Everything else is upstream's text, word for word — including the sentences that happen to name the product, the tests, the documents, the environment variables the live tests read, and `Cargo.lock`. That is the point: a file with no fork text cannot conflict, so the surface a merge can break stays at nineteen files instead of two hundred.
+Everything else is upstream's text, word for word — including the sentences that happen to name the product, the tests, the documents, the environment variables the live tests read, and `Cargo.lock`. That is the point: a file with no fork text cannot conflict, so the surface a merge can break stays at thirty-eight files instead of two hundred.
 
 Two commands keep it that way:
 
@@ -80,7 +80,7 @@ node scripts/brand.mjs --apply    # put them back to upstream's text
 
 Run `--plan` after every sync. A file on that list has no fork work in it: its diff is upstream's text with the name swapped, so it belongs to upstream's copy.
 
-When a conflict does land in one of the nineteen, keep the contract value (the identifier, the endpoint, `ZENOBOX_DATA_DIR`, the scheme, the words the system shows) and take upstream's change to everything else in the file. `rerere` records those resolutions, so the same hunk resolves itself next time.
+When a conflict does land in one of the thirty-eight, keep the contract value (the identifier, the endpoint, `ZENOBOX_DATA_DIR`, the scheme, the words the system shows) and take upstream's change to everything else in the file. `rerere` records those resolutions, so the same hunk resolves itself next time.
 
 What is deliberately *not* branded, and why: prose in the interface (an English sentence is the translation key, so renaming one costs a key, two translations and a conflict every time upstream edits it), crate names, `docs/`, `README`, tests, CI variable names, lock files, and the version number (a release sets that, below). None of them is what makes the app recognisable; the icon, the window title, the installer and the menu are.
 

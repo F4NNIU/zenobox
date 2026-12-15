@@ -9,7 +9,7 @@
 // data folder, the identity the system knows, the icons, and the few words a
 // notification, menu or update shows. Everything else follows upstream word
 // for word, so an upstream merge meets no conflict there — and when one of
-// those dozen files does drift, `--check` says which value moved and why it
+// those thirty-eight files does drift, `--check` says which value moved and why it
 // matters, instead of a person remembering.
 //
 // `--plan` reads the same rule from the other side: a file whose diff is
