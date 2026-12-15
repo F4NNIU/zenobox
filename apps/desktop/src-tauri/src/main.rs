@@ -50,14 +50,14 @@ use regards_ipc::protocol::{
     MuteParams, NoteAddParams, NoteAddResult, NoteListParams, NoteListResult, NoteRef, NoteRemoved,
     NoteSetEnabledParams, NoteSettings, NoteUpdateParams, NoteView, NotesForgotten, OauthFlowRef, OauthProvidersResult,
     OauthStartParams, OauthStartResult, OutboxListResult, OutboxRef, OutboxRescheduleParams, OutboxUndoResult,
-    PinParams, Principal, PriorityParams, RemindParams, SavedSearchListResult, SavedSearchOrderParams, SavedSearchRef,
-    SavedSearchSaveParams, SavedSearchView, Screening, ScreeningParams, SearchParams, SearchResult, Section,
-    SenderBlockParams, SenderBlockedResult, SenderImagesParams, SenderImagesResult, SenderQuietParams, SenderSetParams,
-    SenderSetResult, ServerCheckParams, ServerCheckResult, ServerSearchResult, ServerSettings, SetFlagsParams,
-    SetFlagsResult, SetLabelsParams, SetLabelsResult, SignatureListResult, SignatureRef, SignatureSaveParams,
-    SignatureView, SmartOverviewResult, SnoozeParams, SyncResult, TemplateListResult, TemplateRef, TemplateSaveParams,
-    TemplateView, ThreadView, UndoParams, UndoResult, UnsubscribeParams, UnsubscribeResult, View, ViewParams, codes,
-    methods,
+    PinParams, Principal, PriorityParams, RemindParams, RouteAddParams, RouteListResult, RouteRef,
+    SavedSearchListResult, SavedSearchOrderParams, SavedSearchRef, SavedSearchSaveParams, SavedSearchView, Screening,
+    ScreeningParams, SearchParams, SearchResult, Section, SenderBlockParams, SenderBlockedResult, SenderImagesParams,
+    SenderImagesResult, SenderQuietParams, SenderSetParams, SenderSetResult, ServerCheckParams, ServerCheckResult,
+    ServerSearchResult, ServerSettings, SetFlagsParams, SetFlagsResult, SetLabelsParams, SetLabelsResult,
+    SignatureListResult, SignatureRef, SignatureSaveParams, SignatureView, SmartOverviewResult, SnoozeParams,
+    SyncResult, TemplateListResult, TemplateRef, TemplateSaveParams, TemplateView, ThreadView, UndoParams, UndoResult,
+    UnsubscribeParams, UnsubscribeResult, View, ViewParams, codes, methods,
 };
 use regards_ipc::{Client, ClientError, UiToken};
 use serde::{Deserialize, Serialize};
@@ -1960,6 +1960,43 @@ async fn outbox_dismiss(bridge: State<'_, Bridge>, id: i64) -> Result<Value, Str
         .map_err(describe)
 }
 
+/// An account's declared routes: mail written to another account's identity
+/// arrives here, and goes out from that identity without asking.
+#[tauri::command]
+async fn route_list(bridge: State<'_, Bridge>, account_id: String) -> Result<RouteListResult, String> {
+    let mut client = bridge.connect().await?.client;
+    client
+        .call(methods::ROUTE_LIST, AccountRef { account_id })
+        .await
+        .map_err(describe)
+}
+
+/// Declare that mail written to another account's identity goes out from it.
+#[tauri::command]
+async fn route_add(bridge: State<'_, Bridge>, account_id: String, identity_id: i64) -> Result<Value, String> {
+    let mut client = bridge.connect().await?.client;
+    client
+        .call(
+            methods::ROUTE_ADD,
+            RouteAddParams {
+                account_id,
+                identity_id,
+            },
+        )
+        .await
+        .map_err(describe)
+}
+
+/// Take a declared route back.
+#[tauri::command]
+async fn route_remove(bridge: State<'_, Bridge>, id: i64) -> Result<Value, String> {
+    let mut client = bridge.connect().await?.client;
+    client
+        .call(methods::ROUTE_REMOVE, RouteRef { id })
+        .await
+        .map_err(describe)
+}
+
 /// Keep one subscribed connection to the daemon and re-emit its change
 /// notifications to the WebView as `changes` events (ADR-0007). Reconnects
 /// with backoff when the daemon restarts or is replaced.
@@ -2358,6 +2395,9 @@ fn main() {
             draft_delete,
             draft_set_from,
             identity_list,
+            route_list,
+            route_add,
+            route_remove,
             draft_elsewhere,
             draft_adopt,
             saved_search_list,
