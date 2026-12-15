@@ -108,7 +108,7 @@ impl SubmitError {
         matches!(self, Self::NotSent { reason, retry: false } if reason.starts_with(CERTIFICATE_REFUSED))
     }
 
-    /// The server offers no encryption Zenobox can use ([`regards_net::NO_COMMON_ENCRYPTION`]).
+    /// The server offers no encryption Regards can use ([`regards_net::NO_COMMON_ENCRYPTION`]).
     pub fn is_no_common_encryption(&self) -> bool {
         matches!(self, Self::NotSent { reason, retry: false } if reason.starts_with(regards_net::NO_COMMON_ENCRYPTION))
     }

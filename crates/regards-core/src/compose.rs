@@ -357,7 +357,7 @@ pub fn new_message_id(from_address: &str) -> String {
         .rsplit_once('@')
         .map(|(_, domain)| domain)
         .filter(|domain| !domain.is_empty())
-        .unwrap_or("zenobox.invalid");
+        .unwrap_or("regards.invalid");
     let mut bytes = [0u8; 16];
     // Without randomness a send must not go ahead with a guessable or repeated ID.
     getrandom::fill(&mut bytes).expect("the operating system's random source");
@@ -1069,13 +1069,13 @@ mod tests {
     fn images_in_the_text_go_with_the_html_and_files_beside() {
         use mail_parser::{MessageParser, MimeHeaders, PartType};
         let mut message = outgoing();
-        message.html = Some("<p>See <img src=\"cid:lake@zenobox\" alt=\"\"></p>".into());
+        message.html = Some("<p>See <img src=\"cid:lake@regards\" alt=\"\"></p>".into());
         message.attachments = vec![
             Attachment {
                 name: "lake.png".into(),
                 mime: "image/png".into(),
                 data: b"\x89PNG fake".to_vec(),
-                content_id: Some("lake@zenobox".into()),
+                content_id: Some("lake@regards".into()),
             },
             Attachment {
                 name: "plan.pdf".into(),
@@ -1088,7 +1088,7 @@ mod tests {
                 name: "removed.png".into(),
                 mime: "image/png".into(),
                 data: b"\x89PNG gone".to_vec(),
-                content_id: Some("removed@zenobox".into()),
+                content_id: Some("removed@regards".into()),
             },
         ];
         let mime = message.build().unwrap();
@@ -1120,9 +1120,9 @@ mod tests {
             .iter()
             .find(|part| part.content_type().is_some_and(|t| t.ctype() == "image"))
             .unwrap();
-        assert_eq!(image.content_id(), Some("lake@zenobox"));
+        assert_eq!(image.content_id(), Some("lake@regards"));
         assert!(matches!(image.body, PartType::Binary(_) | PartType::InlineBinary(_)));
-        assert!(parsed.body_html(0).unwrap().contains("cid:lake@zenobox"));
+        assert!(parsed.body_html(0).unwrap().contains("cid:lake@regards"));
         // The one file is a file; the image is not.
         assert_eq!(
             parsed
@@ -1223,7 +1223,7 @@ mod tests {
         let b = new_message_id("ada@example.test");
         assert_ne!(a, b);
         assert!(a.ends_with("@example.test") && a.len() == 32 + 1 + 12, "{a}");
-        assert!(new_message_id("broken").ends_with("@zenobox.invalid"));
+        assert!(new_message_id("broken").ends_with("@regards.invalid"));
     }
 
     #[test]

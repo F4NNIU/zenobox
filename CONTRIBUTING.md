@@ -1,4 +1,4 @@
-# Contributing to Zenobox
+# Contributing to Regards
 
 Thank you for helping. Please read this page before opening a pull request.
 
@@ -6,7 +6,7 @@ Found a security hole? Don't open an issue or a pull request: report it privatel
 
 ## 1. Clean-room rules (mandatory)
 
-Zenobox is an independent project. Its workflows are *inspired by* other email clients, but it contains none of their code ([ADR-0001](docs/adr/0001-clean-room-policy.md)).
+Regards is an independent project. Its workflows are *inspired by* other email clients, but it contains none of their code ([ADR-0001](docs/adr/0001-clean-room-policy.md)).
 
 - **Never copy** code, decompiled logic, assets, icons, sounds, CSS, UI text, translation files or identifier names from **Spark** (Spark Mail Limited / Readdle) or from **Alice** (`get-alice/alice`, AGPL-3.0), or from any other incompatibly licensed project. This includes close paraphrase and line-by-line translation.
 - **Work from specifications:** our research documents, ADRs, open standards (RFCs) and provider documentation.
@@ -50,11 +50,11 @@ Significant design changes need an Architecture Decision Record in [`docs/adr/`]
 
 ## 5. Privacy
 
-Zenobox collects no data and ships no third-party analytics ([ADR-0015](docs/adr/0015-privacy-telemetry-and-ai.md)). Never log message bodies, addresses or secrets.
+Regards collects no data and ships no third-party analytics ([ADR-0015](docs/adr/0015-privacy-telemetry-and-ai.md)). Never log message bodies, addresses or secrets.
 
 ## 6. The website
 
-The public page in [`website/`](website/README.md) says what Zenobox does. Keep it true: a change to what it describes (a feature, what agents can do, the supported email providers, the platforms, the installers and how they are signed or updated, the price) changes the page in the same pull request, in English and in French.
+The public page in [`website/`](website/README.md) says what Regards does. Keep it true: a change to what it describes (a feature, what agents can do, the supported email providers, the platforms, the installers and how they are signed or updated, the price) changes the page in the same pull request, in English and in French.
 
 ## 7. Advisories
 
@@ -68,6 +68,6 @@ Other pull requests are not held up by it, and need no update once the answer is
 One pull request answers the issue:
 
 - **take the fixed version** (`cargo update -p <crate>`; for a web package, `npm audit fix`), when it was published at least two weeks ago;
-- **or wait for it.** When the fix is younger than that, or there is none, and Zenobox is not exposed: add the advisory to `ignore` in `deny.toml`, with the reason Zenobox is not exposed and the day from which the fix can be taken. The entries already there show how.
+- **or wait for it.** When the fix is younger than that, or there is none, and Regards is not exposed: add the advisory to `ignore` in `deny.toml`, with the reason Regards is not exposed and the day from which the fix can be taken. The entries already there show how.
 
 The same check on your computer: `cargo deny check advisories`, and `npm audit --package-lock-only` in `apps/desktop`.

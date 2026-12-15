@@ -125,7 +125,7 @@ export function Launch() {
         {t("Zenobox")}
       </span>
       <span className="launch-status" role="status">
-        {t("Starting Zenobox…")}
+        {t("Starting Regards…")}
       </span>
     </div>
   );

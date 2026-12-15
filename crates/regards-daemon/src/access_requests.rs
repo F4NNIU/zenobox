@@ -129,7 +129,7 @@ pub(crate) async fn ask(state: &State, asker: Asker<'_>, params: AccessAskParams
             status: AccessRequestStatus::Pending,
             expires_at: Some(expires_at),
             retry_after: None,
-            message: "Asked. The person answers in the Zenobox app, under Settings › Agents. Once they open an \
+            message: "Asked. The person answers in the Regards app, under Settings › Agents. Once they open an \
                       account, `accounts` lists it; until then, or if they decline, it lists nothing new. Don't \
                       ask again meanwhile: tell the person you asked."
                 .to_owned(),

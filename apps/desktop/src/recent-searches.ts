@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 
 /** The last searches, newest first, remembered on this computer. */
-const KEY = "zenobox.searches";
+const KEY = "regards.searches";
 const KEEP = 8;
 
 function load(): string[] {

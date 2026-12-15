@@ -1175,7 +1175,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_new_schema_rebuilds_the_index_while_search_goes_on() {
-        // As an older Zenobox left it: messages, and an index of another version.
+        // As an older Regards left it: messages, and an index of another version.
         let temp = tempfile::tempdir().unwrap();
         let dirs = DataDirs::at(temp.path());
         {

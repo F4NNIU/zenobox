@@ -1,7 +1,7 @@
 <section id="data-dir-code">
-<svg class="mark-foot" aria-label="Zenobox" viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="230" fill="#0c1210"/><path d="M224 596V388a76 76 0 0 1 76-76h424a76 76 0 0 1 76 76v248a76 76 0 0 1-76 76H444" fill="none" stroke="#22DD98" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/><path d="M262 350l250 182 250-182" fill="none" stroke="#22DD98" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/><circle cx="444" cy="712" r="112" fill="#22DD98" fill-opacity=".16"/><circle cx="444" cy="712" r="66" fill="#fff"/></svg>
+<svg class="mark-foot" aria-label="Regards" viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="230" fill="#0c1210"/><path d="M224 596V388a76 76 0 0 1 76-76h424a76 76 0 0 1 76 76v248a76 76 0 0 1-76 76H444" fill="none" stroke="#22DD98" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/><path d="M262 350l250 182 250-182" fill="none" stroke="#22DD98" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/><circle cx="444" cy="712" r="112" fill="#22DD98" fill-opacity=".16"/><circle cx="444" cy="712" r="66" fill="#fff"/></svg>
 <p class="eyebrow">Part 1: Find your way</p>
-<h2>DataDirs names every file Zenobox keeps</h2>
+<h2>DataDirs names every file Regards keeps</h2>
 <div class="split" style="grid-template-columns:1fr 740px; gap:44px">
 <table class="tbl tight gloss" style="table-layout:fixed; align-self:start">
 <tr><th style="width:230px">In the folder</th><th>Method, and what it is</th></tr>
@@ -19,15 +19,15 @@
 </table>
 <div class="col" style="gap:20px">
 <div class="card c-store" style="gap:6px; padding:22px 28px"><p class="kicker">Where it is</p>
-<p><b class="ink">Windows</b> <span class="mono">%LOCALAPPDATA%\Zenobox</span></p>
-<p><b class="ink">macOS</b> <span class="mono">~/Library/Application Support/Zenobox</span></p>
-<p><b class="ink">Linux</b> <span class="mono">$XDG_DATA_HOME/Zenobox</span></p>
-<p><span class="mono">ZENOBOX_DATA_DIR</span> overrides all three.</p></div>
+<p><b class="ink">Windows</b> <span class="mono">%LOCALAPPDATA%\Regards</span></p>
+<p><b class="ink">macOS</b> <span class="mono">~/Library/Application Support/Regards</span></p>
+<p><b class="ink">Linux</b> <span class="mono">$XDG_DATA_HOME/Regards</span></p>
+<p><span class="mono">REGARDS_DATA_DIR</span> overrides all three.</p></div>
 <div class="card c-store" style="gap:6px; padding:22px 28px"><p class="kicker">The scope id</p>
 <p><span class="mono">scope_id()</span>: 64-bit FNV-1a of the path, lower-cased on Windows and macOS, in 16 hex digits. It names the pipe <span class="mono" style="font-variant-ligatures:none">\\.\pipe\regards-&lt;scope id&gt;</span>; it is not a secret.</p></div>
 <div class="note why"><p><b class="ink">Why one folder per daemon:</b> the lock, the pipe and the database all follow from the path, so a dev or test daemon elsewhere never meets yours.</p></div>
 </div>
 </div>
 <p class="files"><b>Files</b>crates/regards-core/src/paths.rs, crates/regards-ipc/src/endpoint.rs, crates/regards-daemon/src/lib.rs</p>
-<aside>Every path Zenobox uses comes from one small struct, DataDirs, in regards-core’s paths.rs. DataDirs::resolve reads ZENOBOX_DATA_DIR first, the constant DATA_DIR_ENV, and otherwise takes the platform’s per-user local data folder and adds Zenobox: under LOCALAPPDATA on Windows, Application Support on macOS, and the XDG data home on Linux. On Unix the daemon sets the folder to mode 0700 when it starts. Each file then has a method, so no code builds a path by hand: daemon.lock is the lock the running daemon holds, run holds the Unix socket, mail.db is the database in WAL mode, search.db the index, blobs the downloaded messages, opened the attachments the person opened, emptied when the daemon starts, and backups a copy of mail.db before each migration, three kept. desktop.json is the app’s settings, and logs holds the three logs of the next slide. On Windows the installer puts its programs in the same folder, so erasing everything keeps the .exe files at the top. scope_id hashes the normalized path into sixteen hex digits that name the Windows pipe; because a different folder gives a different pipe and a different lock, a test or dev daemon can never meet your real one.</aside>
+<aside>Every path Regards uses comes from one small struct, DataDirs, in regards-core’s paths.rs. DataDirs::resolve reads REGARDS_DATA_DIR first, the constant DATA_DIR_ENV, and otherwise takes the platform’s per-user local data folder and adds Regards: under LOCALAPPDATA on Windows, Application Support on macOS, and the XDG data home on Linux. On Unix the daemon sets the folder to mode 0700 when it starts. Each file then has a method, so no code builds a path by hand: daemon.lock is the lock the running daemon holds, run holds the Unix socket, mail.db is the database in WAL mode, search.db the index, blobs the downloaded messages, opened the attachments the person opened, emptied when the daemon starts, and backups a copy of mail.db before each migration, three kept. desktop.json is the app’s settings, and logs holds the three logs of the next slide. On Windows the installer puts its programs in the same folder, so erasing everything keeps the .exe files at the top. scope_id hashes the normalized path into sixteen hex digits that name the Windows pipe; because a different folder gives a different pipe and a different lock, a test or dev daemon can never meet your real one.</aside>
 </section>

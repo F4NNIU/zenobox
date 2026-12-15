@@ -5,7 +5,7 @@
 //!   before looking at the time again, so a laptop asleep past a wake time, a
 //!   clock change or a time-zone change delays a wake-up by seconds, not hours
 //!   (a timer alone counts only time awake on some systems).
-//! - **Catch-up:** what came due while Zenobox was not running happens at
+//! - **Catch-up:** what came due while Regards was not running happens at
 //!   once when it starts.
 //! - **Waking** clears the snooze and marks the message unread, here and on
 //!   the server, so it is back in the inbox as new, and on top of it.
@@ -40,7 +40,7 @@ impl Scheduler {
     }
 }
 
-/// What waits for Zenobox to run (`daemon.waiting`): sends from this
+/// What waits for Regards to run (`daemon.waiting`): sends from this
 /// computer, snoozes and reminders, for a word before quitting.
 pub(crate) async fn waiting(state: &State) -> Result<Value, RpcError> {
     let (sends, (snoozed, reminders)) = state

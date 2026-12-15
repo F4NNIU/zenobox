@@ -62,7 +62,7 @@ function methods() {
   return [...body.slice(0, end).matchAll(/pub const [A-Z0-9_]+: &str = "/g)].length;
 }
 const facts = [
-  { what: "Zenobox' version", value: /^\[workspace\.package\]\s+version = "([^"]+)"/m.exec(read("Cargo.toml"))[1], noun: /Zenobox (\d+\.\d+\.\d+)/g, slides: stating.version },
+  { what: "Regards' version", value: /^\[workspace\.package\]\s+version = "([^"]+)"/m.exec(read("Cargo.toml"))[1], noun: /Regards (\d+\.\d+\.\d+)/g, slides: stating.version },
   { what: "crates in the workspace", value: readdirSync(join(repo, "crates")).filter((d) => existsSync(join(repo, "crates", d, "Cargo.toml"))).length, noun: /\b(\w+)(?: Rust)? crates\b/g, slides: stating.crates },
   { what: "daemon methods", value: methods(), noun: /\b(\w+) methods\b/g, slides: stating.methods },
   { what: "agent tools", value: [...read("crates/regards-cli/src/tools.rs").matchAll(/^ {4}Tool \{/gm)].length, noun: /\b(\w+) tools\b/g, slides: stating.tools },

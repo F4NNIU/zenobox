@@ -65,11 +65,28 @@ git config rerere.autoUpdate true
 
 The first time a "upstream change + Zenobox rename" conflict is resolved by hand, Git records the resolution. The next time the same hunk conflicts, Git applies the previous resolution automatically. This is the single most useful setting for a long-lived fork with a rename layer.
 
-Then treat files by kind:
+## The brand is a contract
 
-- **Rename files** — crate `name` fields, `set-version.mjs`, icons, i18n strings, branding. Keep the Zenobox name; take only the upstream's substantive logic change. Never let a merge silently rename them back.
-- **Feature files** — compose/sync/search and other business logic. This is where Zenobox features and new upstream features meet. Review both sides by hand; do not accept either side wholesale.
-- **Infrastructure files** — workflows, `deny.toml`, lock files, scripts. If the fork has no local changes, take the upstream version whole (`git checkout upstream/main -- <file>`). If it does (a fork version string, a local override), merge the specific hunk only and leave the fork's own lines alone.
+Zenobox differs from upstream in nineteen files, and [`scripts/brand.json`](../scripts/brand.json) lists every one of them with the values that must not move: the folder a database lives in and the variable that moves it, the identity the system knows (bundle id, product name, window title, update source, link schemes), the icons, and the few words a menu, tray, notification or update shows. `node scripts/brand.mjs` proves each promise, `node scripts/check.mjs` runs it first, and CI runs the same script.
+
+Everything else is upstream's text, word for word — including the sentences that happen to name the product, the tests, the documents, the environment variables the live tests read, and `Cargo.lock`. That is the point: a file with no fork text cannot conflict, so the surface a merge can break stays at nineteen files instead of two hundred.
+
+Two commands keep it that way:
+
+```
+node scripts/brand.mjs --plan     # files that differ only in the name — the drift a merge leaves behind
+node scripts/brand.mjs --apply    # put them back to upstream's text
+```
+
+Run `--plan` after every sync. A file on that list has no fork work in it: its diff is upstream's text with the name swapped, so it belongs to upstream's copy.
+
+When a conflict does land in one of the nineteen, keep the contract value (the identifier, the endpoint, `ZENOBOX_DATA_DIR`, the scheme, the words the system shows) and take upstream's change to everything else in the file. `rerere` records those resolutions, so the same hunk resolves itself next time.
+
+What is deliberately *not* branded, and why: prose in the interface (an English sentence is the translation key, so renaming one costs a key, two translations and a conflict every time upstream edits it), crate names, `docs/`, `README`, tests, CI variable names, lock files, and the version number (a release sets that, below). None of them is what makes the app recognisable; the icon, the window title, the installer and the menu are.
+
+Feature code is the other kind of file: compose/sync/search and what the fork added to them. That is where Zenobox features and new upstream features meet, so review both sides by hand and never accept either side wholesale.
+
+Infrastructure files — workflows, `deny.toml`, lock files, scripts — should carry no fork text at all. If one does, the merge is telling you the name leaked into a place nobody looks.
 
 Before merging, check whether a file has fork-local changes at all:
 
@@ -127,9 +144,9 @@ git switch -c feat/<name>
 
 # Cut a release (from main)
 git switch main && git pull
-git switch -c release/x.y.z-fork.N
-cd apps/desktop && npm run set-version -- x.y.z-fork.N
-git tag v<version> && git push origin release/x.y.z-fork.N --tags
+git switch -c release/x.y.z
+cd apps/desktop && npm run set-version -- x.y.z
+git tag v<version> && git push origin release/x.y.z --tags
 ```
 
 See [releasing.md](releasing.md) for the full release procedure.

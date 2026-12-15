@@ -112,7 +112,7 @@ impl Gate {
 
 /// What an agent is told while the switch is off.
 pub(crate) fn turned_off() -> RpcError {
-    RpcError::new(codes::FORBIDDEN, "agents are turned off in Zenobox (Settings › Agents)")
+    RpcError::new(codes::FORBIDDEN, "agents are turned off in Regards (Settings › Agents)")
 }
 
 fn view(state: &State) -> AgentsSettings {

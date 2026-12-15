@@ -1,0 +1,231 @@
+{
+  "upstream": "upstream/main",
+  "files": [
+    {
+      "path": "crates/regards-core/src/paths.rs",
+      "why": "where a production database lives: the folder's name and the variable that moves it",
+      "require": [
+        "const APP_DIR_NAME: &str = \"Zenobox\"",
+        "pub const DATA_DIR_ENV: &str = \"ZENOBOX_DATA_DIR\""
+      ]
+    },
+    {
+      "path": "apps/desktop/src-tauri/tauri.conf.json",
+      "why": "the identity the system knows: bundle id, product name, window title, update source, link scheme",
+      "json": {
+        "productName": "Zenobox",
+        "identifier": "app.zenobox.desktop",
+        "app.windows[0].title": "Zenobox",
+        "bundle.publisher": "The Zenobox contributors",
+        "bundle.copyright": "Copyright © 2026 The Zenobox contributors",
+        "bundle.homepage": "https://zenobox-two.vercel.app",
+        "plugins.updater.endpoints[0]": "https://github.com/F4NNIU/zenobox/releases/latest/download/latest.json",
+        "plugins.deep-link.desktop.schemes[0]": "zenobox"
+      }
+    },
+    {
+      "path": "apps/desktop/src-tauri/tauri.macos.conf.json",
+      "why": "the same title on macOS, and the schemes it answers to",
+      "json": {
+        "app.windows[0].title": "Zenobox",
+        "plugins.deep-link.desktop.schemes[0]": "zenobox"
+      }
+    },
+    {
+      "path": "apps/desktop/src-tauri/tauri.windows.conf.json",
+      "why": "the same title on Windows",
+      "json": {
+        "app.windows[0].title": "Zenobox"
+      }
+    },
+    {
+      "path": "apps/desktop/src-tauri/tauri.release.json",
+      "why": "the sidecar a release bundle carries",
+      "json": {
+        "bundle.externalBin[0]": "binaries/zenobox"
+      }
+    },
+    {
+      "path": "apps/desktop/src-tauri/src/links.rs",
+      "why": "the links an agent hands over open here, and nowhere else",
+      "require": ["strip_prefix(\"zenobox://\")"]
+    },
+    {
+      "path": "apps/desktop/src-tauri/src/mail_frame.rs",
+      "why": "the scheme a message's own HTML is served on, named with the app's",
+      "require": ["const SCHEME: &str = \"zenobox-mail\""]
+    },
+    {
+      "path": "apps/desktop/src/accounts.ts",
+      "why": "the same scheme, from the page's side",
+      "require": ["\"zenobox-mail\""]
+    },
+    {
+      "path": "apps/desktop/src-tauri/src/system.rs",
+      "why": "the command and name Cursor and LM Studio save when they add the app as an MCP server",
+      "require": ["{\"command\":\"zenobox\"", "name=zenobox"]
+    },
+    {
+      "path": "crates/regards-net/tests/egress.rs",
+      "why": "the allow-list names the reading frame's host, which is the app's own scheme",
+      "require": ["\"zenobox-mail.localhost\""]
+    },
+    {
+      "path": ".github/workflows/release.yml",
+      "why": "the title of the release people read on GitHub",
+      "require": ["--title \"Zenobox "]
+    },
+    {
+      "path": "apps/desktop/src-tauri/Cargo.toml",
+      "why": "the process people see in a task manager, and in a debug build",
+      "require": ["name = \"zenobox-desktop\""]
+    },
+    {
+      "path": "apps/desktop/src-tauri/src/lang.rs",
+      "why": "what a notification and an update say",
+      "require": ["Zenobox"]
+    },
+    {
+      "path": "apps/desktop/src-tauri/src/background.rs",
+      "why": "the tray's tooltip and the window it says is still running",
+      "require": ["Zenobox"]
+    },
+    {
+      "path": "apps/desktop/src-tauri/src/notify.rs",
+      "why": "the title a system notification carries",
+      "require": ["Zenobox"]
+    },
+    {
+      "path": "apps/desktop/src-tauri/src/updates.rs",
+      "why": "the words of an available update",
+      "require": ["Zenobox"]
+    },
+    {
+      "path": "apps/desktop/src-tauri/src/main.rs",
+      "why": "what the app says while it quits, and the scheme its links come through",
+      "require": ["Zenobox is quitting"]
+    },
+    {
+      "path": "apps/desktop/src/App.tsx",
+      "why": "the app menu's About and Quit",
+      "require": ["t(\"About Zenobox\")", "t(\"Quit Zenobox\")"]
+    },
+    {
+      "path": "apps/desktop/src/AppMark.tsx",
+      "why": "the wordmark beside the sidebar",
+      "require": ["Zenobox"]
+    },
+    {
+      "path": "crates/regards-cli/src/main.rs",
+      "why": "the CLI's own name and one-line description",
+      "require": ["name = \"zenobox\"", "Zenobox"]
+    },
+    {
+      "path": "crates/regards-cli/src/mcp.rs",
+      "why": "the name an agent's tool list shows",
+      "require": ["\"name\": \"zenobox\""]
+    },
+    {
+      "path": "crates/regards-cli/Cargo.toml",
+      "why": "the command people and agents run is called zenobox, not regards",
+      "require": ["name = \"zenobox\"", "The Zenobox command-line tool"]
+    },
+    {
+      "path": "crates/regards-cli/src/logging.rs",
+      "why": "the variable that turns the logs up is the fork's, as ZENOBOX_DATA_DIR is",
+      "require": ["pub const LOG_ENV: &str = \"ZENOBOX_LOG\""]
+    },
+    {
+      "path": "crates/regards-cli/src/on_path.rs",
+      "why": "the file it links into PATH and the command it tells people to run",
+      "require": ["const PROGRAM: &str = if cfg!(windows) { \"zenobox.exe\" } else { \"zenobox\" };"]
+    },
+    {
+      "path": "crates/regards-cli/src/skill.rs",
+      "why": "the skill an agent installs tells it to run zenobox and open zenobox:// links",
+      "require": ["name: zenobox", "the `zenobox` command", "zenobox://message/42"]
+    },
+    {
+      "path": "crates/regards-cli/src/commands.rs",
+      "why": "what the CLI prints names its own command and app",
+      "require": ["Asks the person, in Zenobox › Settings › Agents.", "run `zenobox accounts` again"]
+    },
+    {
+      "path": "crates/regards-cli/src/tools.rs",
+      "why": "what agents read in tool descriptions and hints names zenobox and its links",
+      "require": ["`zenobox request-access <LEVEL>", "`zenobox://message/<id>`"]
+    },
+    {
+      "path": "crates/regards-cli/tests/launch.rs",
+      "why": "the test launches the zenobox binary",
+      "require": ["CARGO_BIN_EXE_zenobox"]
+    },
+    {
+      "path": "crates/regards-cli/tests/tools.rs",
+      "why": "the test runs the zenobox binary",
+      "require": ["CARGO_BIN_EXE_zenobox"]
+    },
+    {
+      "path": "crates/regards-ipc/src/launcher.rs",
+      "why": "the desktop looks for the sidecar named zenobox, and reads the same log variable as the CLI",
+      "require": ["format!(\"zenobox{}\"", "const LOG_ENV: &str = \"ZENOBOX_LOG\""]
+    },
+    {
+      "path": "crates/regards-ipc/src/endpoint.rs",
+      "why": "the Windows named pipe carries the app's name, so it never meets a daemon of upstream Regards",
+      "require": ["r\"\\\\.\\pipe\\zenobox-{}\""]
+    },
+    {
+      "path": "crates/regards-daemon/src/mail.rs",
+      "why": "the links agents and notifications hand over must open this app's scheme, not upstream's",
+      "require": ["format!(\"zenobox://message/{id}\")", "String::from(\"zenobox://message-id/\")"]
+    },
+    {
+      "path": "apps/desktop/src-tauri/src/agent_apps.rs",
+      "why": "it looks for and reports the zenobox skill and MCP entry agents actually save",
+      "require": ["dir.join(\"zenobox\").join(\"SKILL.md\")", "[mcp_servers.zenobox]", "\"mcpServers\":{\"zenobox\""]
+    },
+    {
+      "path": "apps/desktop/src/ConnectDialog.tsx",
+      "why": "the requests it copies tell agents to run zenobox, add zenobox as an MCP server and link zenobox onto PATH",
+      "require": [
+        "\"zenobox\": { \"command\": \"zenobox\", \"args\": [\"mcp\"] }",
+        "claude mcp add --scope user zenobox -- zenobox mcp",
+        "add the command zenobox with the argument mcp",
+        "sudo ln -sf \"${line.folder}/zenobox\" /usr/local/bin/zenobox"
+      ]
+    },
+    {
+      "path": "apps/desktop/scripts/sidecar.mjs",
+      "why": "the sidecar a release bundle carries is built and copied as zenobox",
+      "require": ["`zenobox${exe}`", "`zenobox-${triple}${exe}`"]
+    },
+    {
+      "path": "apps/desktop/src-tauri/windows/hooks.nsh",
+      "why": "the Windows installer stops, unpaths and erases through the sidecar it installs",
+      "require": ["\"$INSTDIR\\zenobox.exe\""]
+    },
+    {
+      "path": "apps/desktop/src-tauri/src/command_line.rs",
+      "why": "the errors it shows name the command it ran",
+      "require": ["could not run zenobox", "unexpected answer from zenobox"]
+    },
+    {
+      "path": "apps/desktop/src/recent-opened.ts",
+      "why": "it reads back the links the daemon and CLI hand over, which use this app's scheme",
+      "require": ["/^zenobox:\\/\\/message-id\\/(.+)$/"]
+    }
+  ],
+  "icons": [
+    "apps/desktop/src-tauri/icons/",
+    "apps/desktop/app-icon.svg",
+    "apps/desktop/public/favicon.svg",
+    "website/assets/mark.svg"
+  ],
+  "only-in-the-fork": [
+    "docs/fork-workflow.md",
+    "scripts/",
+    "website/",
+    "apps/desktop/scripts/set-version.mjs"
+  ]
+}

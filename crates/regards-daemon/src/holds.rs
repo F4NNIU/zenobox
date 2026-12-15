@@ -102,7 +102,7 @@ pub(crate) async fn hold(state: &State, asker: Asker<'_>, about: About) -> RpcEr
             let mut error = RpcError::new(
                 codes::HELD,
                 format!(
-                    "waiting for the person to approve it in Zenobox: {}. Follow it with hold.get.",
+                    "waiting for the person to approve it in Regards: {}. Follow it with hold.get.",
                     about.description
                 ),
             );

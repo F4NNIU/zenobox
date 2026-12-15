@@ -1,4 +1,4 @@
-//! JSON-RPC 2.0 messages and the typed Zenobox methods.
+//! JSON-RPC 2.0 messages and the typed Regards methods.
 
 use crate::token::UiToken;
 pub use regards_core::agents::Access as AgentAccess;
@@ -28,7 +28,7 @@ pub mod methods {
     pub const DAEMON_HEALTH: &str = "daemon.health";
     /// Ask the daemon to stop.
     pub const DAEMON_SHUTDOWN: &str = "daemon.shutdown";
-    /// Remove everything Zenobox keeps on this computer (Support): every
+    /// Remove everything Regards keeps on this computer (Support): every
     /// credential at once, then the daemon stops and its files go once
     /// nothing holds them ([`DaemonEraseParams`] → [`DaemonErased`]). `ui` only.
     pub const DAEMON_ERASE: &str = "daemon.erase";
@@ -73,10 +73,6 @@ pub mod methods {
     /// account, its settings, drafts, outbox, pins, snoozes and reminders
     /// stay. `ui` only.
     pub const ACCOUNT_RESYNC: &str = "account.resync";
-    /// How the last sync of an account went, folder by folder
-    /// ([`SyncStatusResult`](super::SyncStatusResult)): what each folder cost
-    /// and brought in. Agents: Read.
-    pub const SYNC_STATUS: &str = "sync.status";
     /// The mailboxes of an account and its sync state. `ui` only for now.
     pub const MAILBOX_LIST: &str = "mailbox.list";
     /// A new folder on the server, at the top or inside another. `ui` only.
@@ -94,7 +90,7 @@ pub mod methods {
     pub const MESSAGE_LIST: &str = "message.list";
     /// One message with its body, downloading it if needed. `ui` only for now.
     pub const MESSAGE_GET: &str = "message.get";
-    /// The stored message a `zenobox://message-id/…` link names, by its
+    /// The stored message a `regards://message-id/…` link names, by its
     /// Message-ID ([`MessageLocateParams`] → [`MessageLocateResult`]). `ui` only.
     pub const MESSAGE_LOCATE: &str = "message.locate";
     /// The invitation a message carries (iMIP), if it carries one
@@ -435,7 +431,7 @@ pub mod notifications {
 }
 
 /// Error codes. Negative values in -32768..=-32000 are reserved by JSON-RPC;
-/// Zenobox-specific codes use -32000..=-32099.
+/// Regards-specific codes use -32000..=-32099.
 pub mod codes {
     pub const PARSE_ERROR: i32 = -32700;
     pub const INVALID_REQUEST: i32 = -32600;
@@ -624,7 +620,7 @@ pub struct HealthResult {
 }
 
 /// Result of [`methods::DAEMON_WAITING`]: after quitting, these wait until
-/// Zenobox runs again.
+/// Regards runs again.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DaemonWaitingResult {
     /// Messages to go from this computer: scheduled, in their undo time or
@@ -783,7 +779,7 @@ pub struct ServerCheckResult {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DiscoverSource {
-    /// A provider Zenobox knows, by the address's domain.
+    /// A provider Regards knows, by the address's domain.
     Known,
     /// The domain's mail is hosted by a known provider (its MX records), as
     /// with Microsoft 365 or Google Workspace.
@@ -793,7 +789,7 @@ pub enum DiscoverSource {
     /// The settings file the domain publishes (autoconfig), and the servers
     /// answered.
     File,
-    /// Thunderbird's database of providers, shipped with Zenobox, by the
+    /// Thunderbird's database of providers, shipped with Regards, by the
     /// domain or its MX host names; the servers answered.
     Database,
     /// The usual names on the domain (`imap.`, `mail.`, `smtp.`), which answered.
@@ -813,7 +809,7 @@ pub struct DiscoverResult {
     pub provider_name: Option<String>,
     pub imap: Option<ServerSettings>,
     pub smtp: Option<ServerSettings>,
-    /// The provider's OAuth sign-in, if Zenobox knows one (offer it when
+    /// The provider's OAuth sign-in, if Regards knows one (offer it when
     /// `account.oauth_providers` has it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oauth: Option<Provider>,
@@ -1224,60 +1220,6 @@ pub struct SyncState {
     pub push_error: Option<String>,
 }
 
-/// What one folder cost the last time it was synced.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FolderSyncReport {
-    pub mailbox_id: i64,
-    pub name: String,
-    /// What the folder got.
-    pub outcome: FolderSyncOutcome,
-    /// Milliseconds in total.
-    pub duration_ms: u64,
-    /// Of which: opening the folder (`SELECT`, with its resync).
-    pub select_ms: u64,
-    /// Of which: listing every UID (the deletion check, `UID SEARCH`).
-    pub search_ms: u64,
-    /// Of which: fetching headers and flags.
-    pub fetch_ms: u64,
-    /// Of which: fetching previews and file shapes.
-    pub details_ms: u64,
-    pub messages_added: usize,
-    pub flag_changes: usize,
-    pub messages_removed: usize,
-    /// Server responses that could not be read and were skipped.
-    pub unreadable: usize,
-    /// Why the folder failed, when it did.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-}
-
-/// What happened to a folder in a sync.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum FolderSyncOutcome {
-    /// A full sync ran.
-    #[default]
-    Synced,
-    /// The folder was quiet: nothing came and nothing went, so it was not
-    /// searched for deletions.
-    Quiet,
-    Failed,
-}
-
-/// Result of [`methods::SYNC_STATUS`].
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SyncStatusResult {
-    /// Where the account's sync stands.
-    pub sync: SyncState,
-    /// How long the last complete sync took, in milliseconds.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_duration_ms: Option<u64>,
-    /// One entry per folder, in the order the folders were last synced (role
-    /// folders first). A folder keeps its entry until it is synced again, so
-    /// the entries of a partly finished sync stay to look at.
-    pub folders: Vec<FolderSyncReport>,
-}
-
 /// A mailbox as clients see it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MailboxSummary {
@@ -1506,8 +1448,8 @@ pub struct MessageDetail {
     #[serde(default)]
     pub images_from_sender: bool,
     pub attachments: Vec<Attachment>,
-    /// A link that opens it in Zenobox: by its Message-ID
-    /// (`zenobox://message-id/…`), so it still works once the message has
+    /// A link that opens it in Regards: by its Message-ID
+    /// (`regards://message-id/…`), so it still works once the message has
     /// moved; by its number without one.
     #[serde(default)]
     pub link: String,
@@ -1531,7 +1473,7 @@ pub struct InvitationView {
     pub me: Option<String>,
     /// How the invitation says the person stands ("needs-action", "accepted"…), lower case.
     pub status: Option<String>,
-    /// What the person answered in Zenobox to this version of it.
+    /// What the person answered in Regards to this version of it.
     pub answered: Option<InvitationAnswer>,
 }
 
@@ -1564,7 +1506,7 @@ pub struct InvitationRespondParams {
 /// Parameters of [`methods::MESSAGE_LOCATE`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MessageLocateParams {
-    /// Without angle brackets, as in a `zenobox://message-id/…` link (decoded).
+    /// Without angle brackets, as in a `regards://message-id/…` link (decoded).
     pub message_id: String,
 }
 
@@ -1609,7 +1551,7 @@ pub struct ThreadEntry {
 pub struct ThreadView {
     pub messages: Vec<ThreadEntry>,
     /// Replies being written in the conversation, not sent yet, oldest
-    /// first. For the Zenobox app only: agents are not shown them here.
+    /// first. For the Regards app only: agents are not shown them here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub drafts: Vec<ThreadDraft>,
 }
@@ -2458,7 +2400,7 @@ pub struct MemoryParams {
     pub account_id: Option<String>,
 }
 
-/// What Zenobox knows that helps write to someone (ADR-0020): the person's
+/// What Regards knows that helps write to someone (ADR-0020): the person's
 /// own guidance, and facts about the other person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemoryResult {
@@ -2685,7 +2627,7 @@ pub struct DraftSendResult {
     #[serde(default)]
     pub executor: Executor,
     /// It goes from this computer: with `send_at`, the computer must be on,
-    /// with Zenobox running, at that time. Say so ("your computer must be on
+    /// with Regards running, at that time. Say so ("your computer must be on
     /// at 09:00", ADR-0019).
     #[serde(default)]
     pub needs_this_computer: bool,
@@ -3219,7 +3161,7 @@ pub enum AccountCheckFailure {
     Connect,
     /// The server's certificate was not accepted.
     Tls,
-    /// The server offers no encryption Zenobox can use (older kinds only,
+    /// The server offers no encryption Regards can use (older kinds only,
     /// such as TLS 1.2 with DHE key exchange).
     NoCommonEncryption,
     Timeout,

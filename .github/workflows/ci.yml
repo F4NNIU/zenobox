@@ -101,8 +101,8 @@ jobs:
           cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
       - name: Live tests
         env:
-          ZENOBOX_TEST_IMAP: localhost:31993
-          ZENOBOX_TEST_IMAP_CA: ${{ runner.temp }}/tls/ca.pem
+          REGARDS_TEST_IMAP: localhost:31993
+          REGARDS_TEST_IMAP_CA: ${{ runner.temp }}/tls/ca.pem
         run: cargo test -p regards-imap -p regards-daemon -- --ignored live_
 
   frontend:
@@ -124,6 +124,9 @@ jobs:
           cache-dependency-path: apps/desktop/package-lock.json
       - name: One version everywhere
         run: node scripts/check-version.mjs
+      - name: The brand contract holds
+        working-directory: .
+        run: node scripts/brand.mjs
       - run: npm ci
       - name: Type-check and build
         run: npm run build

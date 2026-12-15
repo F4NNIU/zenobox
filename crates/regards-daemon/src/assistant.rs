@@ -30,7 +30,7 @@ const KEY: &str = "assistant/api-key";
 const WAIT: Duration = Duration::from_secs(120);
 /// A server on this computer lists its models at once, or is not there.
 const LOOK: Duration = Duration::from_millis(1500);
-/// The Messages API version Zenobox speaks.
+/// The Messages API version Regards speaks.
 const ANTHROPIC_VERSION: &str = "2023-06-01";
 /// Messages of a conversation looked at, the latest: more than are sent, as
 /// some may be left out.

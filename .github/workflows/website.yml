@@ -1,6 +1,6 @@
 name: Website
 
-# The public page that presents Zenobox (website/). This checks that it
+# The public page that presents Regards (website/). This checks that it
 # builds; Vercel publishes it (website/README.md). Actions are pinned as in
 # ci.yml.
 

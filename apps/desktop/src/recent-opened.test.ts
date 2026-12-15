@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { forgetOpened, linkOf, rememberOpened } from "./recent-opened";
 
 const opened = (link: string, at: number) => ({ link, subject: `About ${at}`, from: null, at });
-const kept = () => (JSON.parse(window.localStorage.getItem("zenobox.opened") ?? "[]") as { link: string }[]).map((entry) => entry.link);
+const kept = () => (JSON.parse(window.localStorage.getItem("regards.opened") ?? "[]") as { link: string }[]).map((entry) => entry.link);
 
 describe("recently opened messages", () => {
   it("keeps the last eight, newest first, each once", () => {

@@ -64,7 +64,7 @@ export interface DraftAttachment {
  */
 export type OutboxState = "queued" | "held" | "handed_off" | "sending" | "failed" | "uncertain";
 
-/** Who sends a queued message (plan §5.7). Zenobox 1.0 has only "device": this computer. */
+/** Who sends a queued message (plan §5.7). Regards 1.0 has only "device": this computer. */
 export type Executor = "device" | "provider" | "self_hosted" | "send_service";
 
 export interface OutboxEntry {

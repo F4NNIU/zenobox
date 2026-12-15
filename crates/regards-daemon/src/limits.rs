@@ -38,7 +38,6 @@ const READING: &[&str] = &[
     methods::NOTE_LIST,
     methods::MEMORY_GET,
     methods::SERVER_STATUS,
-    methods::SYNC_STATUS,
 ];
 
 /// A token bucket: `capacity` at most, refilled at `per_second`.
