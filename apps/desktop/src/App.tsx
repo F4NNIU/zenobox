@@ -830,7 +830,7 @@ export function App() {
       const who = from?.name || from?.address || "this sender";
       void confirm({
         title: t("Unsubscribe from {who}?", { who }),
-        body: t("Zenobox asks them to stop sending to you: in one click where they take it, otherwise by an email (which you can undo) or on their own page."),
+        body: t("Regards asks them to stop sending to you: in one click where they take it, otherwise by an email (which you can undo) or on their own page."),
         confirm: t("Unsubscribe"),
       })
         .then(async (ok) => {

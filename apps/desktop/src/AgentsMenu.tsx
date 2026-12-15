@@ -146,7 +146,7 @@ export function AgentsMenu({
         <div className="agents-body" role="tabpanel">
           {tab === "recipes" && !recipe && (
             <>
-              <p className="agents-lead">{t("Ready-made requests for an AI agent connected to Zenobox.")}</p>
+              <p className="agents-lead">{t("Ready-made requests for an AI agent connected to Regards.")}</p>
               {recipeGroups().map(({ group, recipes }) => (
                 <section key={group} aria-label={group}>
                   <h4 className="agents-group">{group}</h4>
@@ -208,10 +208,10 @@ export function AgentsMenu({
                 {found === undefined
                   ? t("Looking for agents on this computer…")
                   : here.length > 0
-                    ? t("Zenobox found these agents on this computer. A connected one reads and acts on your mail through Zenobox, within what each account allows.")
+                    ? t("Regards found these agents on this computer. A connected one reads and acts on your mail through Regards, within what each account allows.")
                     : found
-                      ? t("Zenobox didn't find an AI agent on this computer. Connect one to read and act on your mail through Zenobox, within what each account allows.")
-                      : t("A connected agent reads and acts on your mail through Zenobox, within what each account allows.")}
+                      ? t("Regards didn't find an AI agent on this computer. Connect one to read and act on your mail through Regards, within what each account allows.")
+                      : t("A connected agent reads and acts on your mail through Regards, within what each account allows.")}
               </p>
               <ul className="agents-list">
                 {(found === undefined ? [] : shown).map((app) => (

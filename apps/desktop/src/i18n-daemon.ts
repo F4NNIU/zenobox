@@ -144,14 +144,14 @@ const ERRORS: [RegExp, (match: RegExpExecArray) => string][] = [
   [/^could not read the message: (.*)$/s, (m) => t("could not read the message: {problem}", { problem: wrong(m[1]) })],
   // Signing in with a provider (Google, Microsoft).
   [/^the sign-in with (.+) has expired or was withdrawn; sign in again$/, (m) => t("the sign-in with {provider} has expired or was withdrawn; sign in again", { provider: m[1] })],
-  [/^signing in with (.+) is not available in this version of Zenobox$/, (m) => t("signing in with {provider} is not available in this version of Zenobox", { provider: m[1] })],
+  [/^signing in with (.+) is not available in this version of Regards$/, (m) => t("signing in with {provider} is not available in this version of Regards", { provider: m[1] })],
   [/^could not reach (.+?) to renew the sign-in: (.*)$/s, (m) => t("could not reach {provider} to renew the sign-in: {problem}", { provider: m[1], problem: wrong(m[2]) })],
   [/^(.+?) did not renew the sign-in: (.*)$/s, (m) => t("{provider} did not renew the sign-in: {problem}", { provider: m[1], problem: wrong(m[2]) })],
   // Reaching and reading a server.
   [/^the server refused the user name or password: (.*)$/s, (m) => t("the server refused the user name or password: {problem}", { problem: wrong(m[1]) })],
   [/^the server refused the sign-in: (.*)$/s, (m) => t("the server refused the sign-in: {problem}", { problem: wrong(m[1]) })],
   [/^the server's security certificate was not accepted: (.*)$/s, (m) => t("the server's security certificate was not accepted: {problem}", { problem: wrong(m[1]) })],
-  [/^the server offers no encryption Zenobox can use: (.*)$/s, (m) => t("the server offers no encryption Zenobox can use: {problem}", { problem: wrong(m[1]) })],
+  [/^the server offers no encryption Regards can use: (.*)$/s, (m) => t("the server offers no encryption Regards can use: {problem}", { problem: wrong(m[1]) })],
   [/^this does not look like an IMAP server: (.*)$/s, (m) => t("this does not look like an IMAP server: {problem}", { problem: wrong(m[1]) })],
   [/^unexpected server behaviour: (.*)$/s, (m) => t("unexpected server behaviour: {problem}", { problem: wrong(m[1]) })],
   [/^cannot reach (\S+): (.*)$/s, (m) => t("cannot reach {server}: {problem}", { server: m[1], problem: wrong(m[2]) })],

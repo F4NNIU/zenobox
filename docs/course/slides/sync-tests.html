@@ -1,5 +1,5 @@
 <section id="sync-tests">
-<svg class="mark-foot" aria-label="Zenobox" viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="230" fill="#0c1210"/><path d="M224 596V388a76 76 0 0 1 76-76h424a76 76 0 0 1 76 76v248a76 76 0 0 1-76 76H444" fill="none" stroke="#22DD98" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/><path d="M262 350l250 182 250-182" fill="none" stroke="#22DD98" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/><circle cx="444" cy="712" r="112" fill="#22DD98" fill-opacity=".16"/><circle cx="444" cy="712" r="66" fill="#fff"/></svg>
+<svg class="mark-foot" aria-label="Regards" viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="230" fill="#0c1210"/><path d="M224 596V388a76 76 0 0 1 76-76h424a76 76 0 0 1 76 76v248a76 76 0 0 1-76 76H444" fill="none" stroke="#22DD98" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/><path d="M262 350l250 182 250-182" fill="none" stroke="#22DD98" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/><circle cx="444" cy="712" r="112" fill="#22DD98" fill-opacity=".16"/><circle cx="444" cy="712" r="66" fill="#fff"/></svg>
 <p class="eyebrow">Part 5: Sync</p>
 <h2>Sync is tested on fakes first, then on Dovecot</h2>
 <div class="cols3" style="gap:28px">
@@ -9,7 +9,7 @@
 </div>
 <pre class="code" style="margin-top:26px">docker run -d --name regards-dovecot -e USER_PASSWORD=pass \
   -p 127.0.0.1:31993:31993 … dovecot/dovecot:latest
-ZENOBOX_TEST_IMAP=localhost:31993 ZENOBOX_TEST_IMAP_CA=/path/to/ca.pem \
+REGARDS_TEST_IMAP=localhost:31993 REGARDS_TEST_IMAP_CA=/path/to/ca.pem \
   cargo test -p regards-imap -p regards-daemon -- --ignored live_</pre>
 <div class="note why" style="margin-top:26px"><p class="tag">Why the live tests are opt-in</p><p>They need Docker and a test CA, so <span class="mono">cargo test --workspace</span> stays offline. CI runs them in the <span class="mono">live-imap</span> job on every pull request, with a fresh user per test.</p></div>
 <p class="files"><b>Files</b>crates/regards-daemon/tests/live.rs, crates/regards-imap/tests/login.rs, .github/workflows/ci.yml</p>

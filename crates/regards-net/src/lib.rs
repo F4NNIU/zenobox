@@ -114,11 +114,11 @@ pub async fn start_tls(
         })
 }
 
-/// How a [`NetError::Tls`] starts when the server and Zenobox found no
+/// How a [`NetError::Tls`] starts when the server and Regards found no
 /// encryption in common: a server that offers only older kinds (TLS 1.2
 /// with DHE key exchange, as imap.sina.com, or TLS 1.0), not a certificate
 /// problem.
-pub const NO_COMMON_ENCRYPTION: &str = "the server offers no encryption Zenobox can use";
+pub const NO_COMMON_ENCRYPTION: &str = "the server offers no encryption Regards can use";
 
 /// Whether a failed handshake came from the two sides finding no version
 /// or cipher in common: the server turned the offer down, or answered with
@@ -136,7 +136,7 @@ fn no_common_encryption(error: &tokio_rustls::rustls::Error) -> bool {
 }
 
 impl NetError {
-    /// Whether this is a server offering no encryption Zenobox can use ([`NO_COMMON_ENCRYPTION`]).
+    /// Whether this is a server offering no encryption Regards can use ([`NO_COMMON_ENCRYPTION`]).
     pub fn is_no_common_encryption(&self) -> bool {
         matches!(self, NetError::Tls(message) if message.starts_with(NO_COMMON_ENCRYPTION))
     }
@@ -231,7 +231,7 @@ mod tests {
     }
 
     /// A server that answers any TLS offer with a fatal alert, as one does
-    /// when it shares no version or cipher with Zenobox (imap.sina.com).
+    /// when it shares no version or cipher with Regards (imap.sina.com).
     async fn refusing_server(alert: u8) -> u16 {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

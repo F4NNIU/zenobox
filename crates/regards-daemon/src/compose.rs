@@ -740,7 +740,7 @@ async fn check_image(state: &State, draft_id: i64, mime: &str, size: u64) -> Res
 }
 
 fn new_content_id() -> String {
-    format!("{}@zenobox", accounts::new_id())
+    format!("{}@regards", accounts::new_id())
 }
 
 /// Put an image in a draft's text, from its bytes (pasted, say).

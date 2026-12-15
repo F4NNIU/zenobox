@@ -30,7 +30,7 @@ export function FindBar({
     const heard = (event: MessageEvent) => {
       const shown = frame.current;
       if (!shown || event.source !== shown.contentWindow) return;
-      const data = (event.data as { zenoboxMailFound?: Record<string, unknown> } | null)?.zenoboxMailFound;
+      const data = (event.data as { regardsMailFound?: Record<string, unknown> } | null)?.regardsMailFound;
       if (!data || typeof data.count !== "number" || typeof data.at !== "number") return;
       setFound({ count: data.count, at: data.at });
       if (data.count > 0 && typeof data.top === "number" && typeof data.bottom === "number") reveal(shown, data.top, data.bottom);
@@ -43,7 +43,7 @@ export function FindBar({
   useEffect(
     () => () => {
       clearFound();
-      frame.current?.contentWindow?.postMessage({ zenoboxMailFind: { query: "", step: 0 } }, "*");
+      frame.current?.contentWindow?.postMessage({ regardsMailFind: { query: "", step: 0 } }, "*");
     },
     [frame],
   );
@@ -66,7 +66,7 @@ export function FindBar({
     const window = frame.current?.contentWindow;
     if (window) {
       // Its frame's origin is its own (sandboxed): "*" is the only way to reach it.
-      window.postMessage({ zenoboxMailFind: { query: words, step: 0 } }, "*");
+      window.postMessage({ regardsMailFind: { query: words, step: 0 } }, "*");
       return;
     }
     ranges.current = text.current && words ? findRanges(text.current, words) : [];
@@ -77,7 +77,7 @@ export function FindBar({
     if (!query) return;
     const window = frame.current?.contentWindow;
     if (window) {
-      window.postMessage({ zenoboxMailFind: { query, step: by } }, "*");
+      window.postMessage({ regardsMailFind: { query, step: by } }, "*");
       return;
     }
     const all = ranges.current;

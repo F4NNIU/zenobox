@@ -90,12 +90,12 @@ async fn a_message_goes_out_from_the_identity_chosen_with_its_signature() {
             name: "Ada".into(),
             email: "ada@example.test".into(),
             signature_id: None,
-            signature: "Ada\nZenobox test\n\n".into(),
+            signature: "Ada\nRegards test\n\n".into(),
         },
     )
     .await
     .unwrap();
-    assert_eq!(own.signature, "Ada\nZenobox test", "trailing blank lines go");
+    assert_eq!(own.signature, "Ada\nRegards test", "trailing blank lines go");
     let alias = save(
         &mut desktop,
         IdentitySaveParams {
@@ -130,7 +130,7 @@ async fn a_message_goes_out_from_the_identity_chosen_with_its_signature() {
 
     // A new message starts with the default's signature.
     let draft = new_draft(&mut desktop, &account.id).await;
-    assert_eq!(draft.body, "\n\nAda\nZenobox test");
+    assert_eq!(draft.body, "\n\nAda\nRegards test");
     assert_eq!(draft.identity_id, Some(own.id));
     assert_eq!(draft.from.address.as_deref(), Some("ada@example.test"));
 
@@ -144,7 +144,7 @@ async fn a_message_goes_out_from_the_identity_chosen_with_its_signature() {
                 cc: vec![],
                 bcc: vec![],
                 subject: "Plans".into(),
-                body: "See you at 10.\n\nAda\nZenobox test".into(),
+                body: "See you at 10.\n\nAda\nRegards test".into(),
                 html: None,
             },
         )

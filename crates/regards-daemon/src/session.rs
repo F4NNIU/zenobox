@@ -1150,7 +1150,7 @@ impl Session {
             Some(Principal::Ui) => Ok(()),
             _ => Err(RpcError::new(
                 codes::FORBIDDEN,
-                "only the Zenobox app can do this; agents and the CLI cannot",
+                "only the Regards app can do this; agents and the CLI cannot",
             )),
         }
     }
@@ -1167,7 +1167,7 @@ impl Session {
         let Some(protocol_version) = negotiate(&params.protocol_versions) else {
             let mut error = RpcError::new(
                 codes::UNSUPPORTED_PROTOCOL,
-                "no protocol version in common; update Zenobox",
+                "no protocol version in common; update Regards",
             );
             error.data = Some(json!({ "supported": PROTOCOL_VERSIONS }));
             return Err(error);

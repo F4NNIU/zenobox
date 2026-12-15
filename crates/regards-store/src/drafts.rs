@@ -544,15 +544,15 @@ mod tests {
                 )?;
                 let draft = create(tx, "a1", &Content::default(), 1_000)?;
                 attach(tx, draft, "h1", "plan.pdf", "application/pdf", 10)?;
-                attach_inline(tx, draft, ("h2", "kept.png", "image/png", 20), "kept@zenobox")?;
-                attach_inline(tx, draft, ("h3", "gone.png", "image/png", 30), "gone@zenobox")?;
+                attach_inline(tx, draft, ("h2", "kept.png", "image/png", 20), "kept@regards")?;
+                attach_inline(tx, draft, ("h3", "gone.png", "image/png", 30), "gone@regards")?;
                 Ok(draft)
             })
             .await
             .unwrap()
             .value;
         let names = |files: Vec<Attachment>| files.into_iter().map(|f| (f.name, f.content_id)).collect::<Vec<_>>();
-        let html = r#"<p><img src="cid:kept@zenobox" alt=""></p>"#;
+        let html = r#"<p><img src="cid:kept@regards" alt=""></p>"#;
 
         // Just added: kept, though the save does not have it yet.
         let dropped = store
@@ -573,7 +573,7 @@ mod tests {
             names(left),
             [
                 ("plan.pdf".to_owned(), None),
-                ("kept.png".to_owned(), Some("kept@zenobox".to_owned()))
+                ("kept.png".to_owned(), Some("kept@regards".to_owned()))
             ]
         );
         // No formatting: no text for images.

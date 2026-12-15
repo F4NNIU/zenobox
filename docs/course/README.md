@@ -1,6 +1,6 @@
-# Zenobox, inside: a course for contributors
+# Regards, inside: a course for contributors
 
-A technical course in slides for people who will change Zenobox' code: where
+A technical course in slides for people who will change Regards' code: where
 everything lives, how the daemon, its protocol, storage, sync, sending, the
 MCP server and the desktop app work in code, and how a change gets in. It has
 64 slides in eight parts and ends by following one message through every
@@ -9,7 +9,7 @@ function it passes.
 It assumes you know Rust (with Tokio), TypeScript and React, and git. It does
 not teach email from the start: the slides name the IMAP and SMTP commands
 they rely on, and the decisions in [`docs/adr/`](../adr/README.md) say why
-Zenobox uses them as it does.
+Regards uses them as it does.
 
 It describes the code at the commit named on the cover. `sources.md` names the
 files behind each slide.
@@ -19,7 +19,7 @@ files behind each slide.
 | Path | What it holds |
 | --- | --- |
 | `deck.json` | The order of the slides, the parts (`sections`) and the fonts |
-| `deck.css` | The styles: the Zenobox look, cards, notes, diagrams, tables, code without ligatures, the `.files` line |
+| `deck.css` | The styles: the Regards look, cards, notes, diagrams, tables, code without ligatures, the `.files` line |
 | `slides/<id>.html` | One slide: a `<section>`, with the speaker's notes in an `<aside>` at the end |
 | `sources.md` | The files each slide was checked against |
 | `tools/check.mjs` | Lays every slide out in Chrome, reports layout problems, prints the PDF |
@@ -57,7 +57,7 @@ files behind each slide.
 - **Files to open.** Every content slide ends with a `<p class="files">` line:
   the one to three files a reader should open next.
 - **How-to slides follow a real commit** that did the same thing.
-- **Colours mean one thing each:** green for Zenobox' own code, blue for what
+- **Colours mean one thing each:** green for Regards' own code, blue for what
   you see, orange for servers and the network, violet for storage, grey for
   everything else.
 - **Sizes.** Reading text is at least 26px; diagram labels, code and table

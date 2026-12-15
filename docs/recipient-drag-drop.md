@@ -261,4 +261,4 @@ built app.**
 - [ ] holding a chip does not move the window
 
 Automated: `npm test`, `npm run typecheck`, `npm run build`, and
-`cargo test -p zenobox-desktop drops::tests`.
+`cargo test -p regards-desktop drops::tests`.

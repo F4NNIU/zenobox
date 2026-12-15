@@ -275,7 +275,7 @@ export function AddAccount({
             <p className="muted">
               {onClose
                 ? t("The same steps as the first time. Your other accounts keep working meanwhile.")
-                : t("Just the address for now. Zenobox works out your provider and its servers.")}
+                : t("Just the address for now. Regards works out your provider and its servers.")}
             </p>
           </div>
           <label className="signup-field">
@@ -377,7 +377,7 @@ export function AddAccount({
           <div className="signup-titles">
             <h1>{t("Sign in with")} {label}</h1>
             <p className="muted">
-              {t("Your browser opens")} {label}{t("'s own page. You sign in there, and Zenobox never sees your password.")}
+              {t("Your browser opens")} {label}{t("'s own page. You sign in there, and Regards never sees your password.")}
             </p>
           </div>
           {oauth.flow ? (
@@ -393,7 +393,7 @@ export function AddAccount({
                 </li>
                 <li>
                   <span>2</span>
-                  <span>{t("Allow Zenobox to read and send your mail")}</span>
+                  <span>{t("Allow Regards to read and send your mail")}</span>
                 </li>
                 <li>
                   <span>3</span>
@@ -457,7 +457,7 @@ export function AddAccount({
         <div className="signup-body">
           <div className="signup-titles">
             <h1>{t("Connecting {address}", { address: email.trim() })}</h1>
-            <p className="muted">{t("A few seconds. Zenobox signs in to check everything before it saves anything.")}</p>
+            <p className="muted">{t("A few seconds. Regards signs in to check everything before it saves anything.")}</p>
           </div>
           <ul className="signup-checks" aria-live="polite">
             <li className="done">
@@ -676,7 +676,7 @@ function Found({
     return (
       <p key="found" className="signup-found bad" role="alert">
         <Icon name="alert" size={15} />
-        {t("This address signs in with")} {PROVIDERS[found.oauth ?? "microsoft"].label} {t("only, which this version of Zenobox can't do yet.")}
+        {t("This address signs in with")} {PROVIDERS[found.oauth ?? "microsoft"].label} {t("only, which this version of Regards can't do yet.")}
       </p>
     );
   }
@@ -839,7 +839,7 @@ function ServersForm({
       <div className="signup-titles">
         <h1>{t("Your mail servers")}</h1>
         <p className="muted">
-          {t("Your host's help pages or welcome email list them. Type the names; Zenobox fills in the usual ports and checks each server as you go.")}
+          {t("Your host's help pages or welcome email list them. Type the names; Regards fills in the usual ports and checks each server as you go.")}
         </p>
       </div>
       <fieldset className={imap.className} onBlur={leaving("imap")}>
@@ -965,13 +965,13 @@ function CheckLine({
     found.reason === "tls"
       ? t("No secure connection on port {port}", { port })
       : found.reason === "no_common_encryption"
-        ? t("The server on port {port} offers only encryption Zenobox doesn't support", { port })
+        ? t("The server on port {port} offers only encryption Regards doesn't support", { port })
         : found.reason === "not_imap"
         ? server === "imap"
           ? t("What answers on port {port} isn't a server for receiving mail", { port })
           : t("What answers on port {port} isn't a server for sending mail", { port })
         : found.reason === "protocol"
-          ? t("The server on port {port} answered in a way Zenobox didn't expect", { port })
+          ? t("The server on port {port} answered in a way Regards didn't expect", { port })
           : t("Nothing answered on port {port}", { port });
   const suggestion = found.suggestion;
   return (
@@ -1072,7 +1072,7 @@ function Recover({
           <Choice main icon="refresh" title={t("Type the password again")} detail={t("Show the password to check it.")} onClick={onPassword} />
           <Choice
             icon="lock"
-            title={t("Use a password made for Zenobox")}
+            title={t("Use a password made for Regards")}
             detail={
               found?.password_help ??
               (named
@@ -1099,7 +1099,7 @@ function Recover({
           <Choice
             main={!provider}
             icon="lock"
-            title={t("Use a password made for Zenobox")}
+            title={t("Use a password made for Regards")}
             detail={found?.password_help ?? t("Your provider's settings can make one, or turn mail-app sign-in on.")}
             onClick={onPassword}
           />
@@ -1107,10 +1107,10 @@ function Recover({
       );
       break;
     case "tls":
-      title = sending ? t("Sending isn't encrypted the way Zenobox needs") : t("The connection to {where} isn't secure", { where });
+      title = sending ? t("Sending isn't encrypted the way Regards needs") : t("The connection to {where} isn't secure", { where });
       lead = sending
         ? t("The sending server's encryption setting may be the other one: STARTTLS on 587, or TLS on 465.")
-        : t("Zenobox only signs in over an encrypted connection, and this server didn't offer one that checks out.");
+        : t("Regards only signs in over an encrypted connection, and this server didn't offer one that checks out.");
       choices = (
         <>
           <Choice main icon="settings" title={t("Check the servers")} detail={sending ? t("Try the other encryption setting.") : t("A name or port may be off.")} onClick={() => onServers(check.server)} />
@@ -1119,12 +1119,12 @@ function Recover({
       );
       break;
     case "no_common_encryption":
-      // Not the certificate: the server offers only kinds Zenobox does not use (TLS 1.2 with DHE, or
+      // Not the certificate: the server offers only kinds Regards does not use (TLS 1.2 with DHE, or
       // older). A network in the way can end the handshake the same way, before any key is agreed.
       title = sending
-        ? t("The sending server uses a kind of encryption Zenobox doesn't support")
-        : t("{where} uses a kind of encryption Zenobox doesn't support", { where });
-      lead = t("The server offered only older kinds of encryption, which Zenobox doesn't use, or something on the network blocked the secure connection. Your provider may have another server name for mail apps.");
+        ? t("The sending server uses a kind of encryption Regards doesn't support")
+        : t("{where} uses a kind of encryption Regards doesn't support", { where });
+      lead = t("The server offered only older kinds of encryption, which Regards doesn't use, or something on the network blocked the secure connection. Your provider may have another server name for mail apps.");
       choices = (
         <>
           <Choice main icon="settings" title={t("Check the servers")} detail={t("Another server name or port may work.")} onClick={() => onServers(check.server)} />
@@ -1141,7 +1141,7 @@ function Recover({
         : t("The server name or port may be off, or the network may be down.");
       choices = (
         <>
-          <Choice main icon="settings" title={t("Check the servers")} detail={t("See what Zenobox tried, and change it.")} onClick={() => onServers(check.server)} />
+          <Choice main icon="settings" title={t("Check the servers")} detail={t("See what Regards tried, and change it.")} onClick={() => onServers(check.server)} />
           <Choice icon="refresh" title={t("Try again")} detail={t("If the network was down for a moment.")} onClick={onRetry} />
         </>
       );
@@ -1152,7 +1152,7 @@ function Recover({
       choices = (
         <>
           <Choice main icon="refresh" title={t("Try again")} detail={t("It may work on a second try.")} onClick={onRetry} />
-          <Choice icon="settings" title={t("Check the servers")} detail={t("See what Zenobox tried, and change it.")} onClick={() => onServers(check?.server)} />
+          <Choice icon="settings" title={t("Check the servers")} detail={t("See what Regards tried, and change it.")} onClick={() => onServers(check?.server)} />
         </>
       );
   }

@@ -6,7 +6,7 @@
 ; running app, and an app left open starts the daemon again as soon as it is
 ; gone. So the app is closed first, then the daemon is stopped.
 ;
-; `regards.exe` can still be held after that, by an agent's `regards mcp` for
+; `zenobox.exe` can still be held after that, by an agent's `zenobox mcp` for
 ; one. A silent install would then skip that one file without a word and
 ; leave a new app beside an old daemon, so nothing is installed until the
 ; file is free. Those programs are not closed from here: closing a console
@@ -14,11 +14,11 @@
 
 !include LogicLib.nsh
 
-; What is said when `regards.exe` stays in use. The installer speaks English
+; What is said when `zenobox.exe` stays in use. The installer speaks English
 ; and French (`bundle.windows.nsis.languages`); 1036 is French. Accents are
 ; written as ${U+xxxx} so the text does not depend on this file's encoding.
-!define REGARDS_IN_USE_EN "${PRODUCTNAME} is still in use by another program, so its files cannot be replaced.$\n$\nClose what is connected to it (an AI agent, a terminal running regards), then try again."
-!define REGARDS_IN_USE_FR "${PRODUCTNAME} est encore utilis${U+00E9} par un autre programme : ses fichiers ne peuvent pas ${U+00EA}tre remplac${U+00E9}s.$\n$\nFermez ce qui y est connect${U+00E9} (un agent IA, un terminal o${U+00F9} tourne regards), puis r${U+00E9}essayez."
+!define REGARDS_IN_USE_EN "${PRODUCTNAME} is still in use by another program, so its files cannot be replaced.$\n$\nClose what is connected to it (an AI agent, a terminal running zenobox), then try again."
+!define REGARDS_IN_USE_FR "${PRODUCTNAME} est encore utilis${U+00E9} par un autre programme : ses fichiers ne peuvent pas ${U+00EA}tre remplac${U+00E9}s.$\n$\nFermez ce qui y est connect${U+00E9} (un agent IA, un terminal o${U+00F9} tourne zenobox), puis r${U+00E9}essayez."
 
 Var RegardsStopExit
 Var RegardsTry
@@ -28,18 +28,18 @@ Var RegardsInUse
 
 
 !macro REGARDS_STOP_DAEMON
-  ${If} ${FileExists} "$INSTDIR\regards.exe"
+  ${If} ${FileExists} "$INSTDIR\zenobox.exe"
     ; Asks before closing the app, unless the install is silent or an update.
     !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
     ${Do}
       ; Returns once the daemon has let go of its data.
-      nsExec::Exec '"$INSTDIR\regards.exe" daemon stop'
+      nsExec::Exec '"$INSTDIR\zenobox.exe" daemon stop'
       Pop $RegardsStopExit
       ; The process exits right after it let go: its file is free within moments.
       StrCpy $RegardsFree 0
       ${For} $RegardsTry 1 10
         ClearErrors
-        FileOpen $RegardsFile "$INSTDIR\regards.exe" a
+        FileOpen $RegardsFile "$INSTDIR\zenobox.exe" a
         ${IfNot} ${Errors}
           FileClose $RegardsFile
           StrCpy $RegardsFree 1
@@ -71,8 +71,8 @@ Var RegardsInUse
   !insertmacro REGARDS_STOP_DAEMON
   ; Taken off the user's Path when Regards goes, not when it is updated.
   ${If} $UpdateMode <> 1
-  ${AndIf} ${FileExists} "$INSTDIR\regards.exe"
-    nsExec::Exec '"$INSTDIR\regards.exe" path remove'
+  ${AndIf} ${FileExists} "$INSTDIR\zenobox.exe"
+    nsExec::Exec '"$INSTDIR\zenobox.exe" path remove'
     Pop $RegardsStopExit
   ${EndIf}
   ; "Delete the application data" was ticked: the mail, the settings, the logs
@@ -80,8 +80,8 @@ Var RegardsInUse
   ; With no daemon running: this is not something a connected program can ask.
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1
-  ${AndIf} ${FileExists} "$INSTDIR\regards.exe"
-    nsExec::Exec '"$INSTDIR\regards.exe" erase --confirm "erase everything"'
+  ${AndIf} ${FileExists} "$INSTDIR\zenobox.exe"
+    nsExec::Exec '"$INSTDIR\zenobox.exe" erase --confirm "erase everything"'
     Pop $RegardsStopExit
   ${EndIf}
 !macroend

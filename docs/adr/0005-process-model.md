@@ -15,23 +15,23 @@ Several clients must see the same mail, drafts and state: the desktop UI, the CL
 
 1. **One daemon per OS user.** It is the **single owner** of the SQLite store, account sessions, sync engine, scheduler, operation queue and agent gateway. Clients never open the database directly.
 2. **Binaries:**
-   - `zenobox`: the CLI. It also contains the daemon, started with `zenobox daemon run`, and the MCP server, started with `zenobox mcp`.
+   - `regards`: the CLI. It also contains the daemon, started with `regards daemon run`, and the MCP server, started with `regards mcp`.
    - The desktop app (Tauri) bundles the CLI binary as a **sidecar**, so a single install provides GUI, CLI and daemon.
 3. **Lifecycle:**
    - Any client auto-starts the daemon if it isn't running.
    - The daemon takes an **exclusive lock** on the data directory, so a second daemon fails fast.
    - On connect, client and daemon exchange a **protocol version and build identity**. A mismatched daemon is asked to shut down and is replaced, so a client never talks to a stale daemon after an update.
    - The daemon keeps running when windows close. The user chooses between quitting with the app (the default at first; ADR-0017 made background mode the default) and **background mode**, which starts at login and is required for reliable scheduled work (ADR-0011).
-   - `zenobox daemon status|stop` exist for diagnostics.
+   - `regards daemon status|stop` exist for diagnostics.
    - **Implementation (Phase 0):**
-     - **Locating the program:** clients start `zenobox daemon run --ui-handoff` from the `zenobox` program next to their own executable. Tauri installs sidecars there, and Cargo builds there in development.
+     - **Locating the program:** clients start `regards daemon run --ui-handoff` from the `regards` program next to their own executable. Tauri installs sidecars there, and Cargo builds there in development.
      - **Detaching:** the daemon is detached from the caller's console and process group.
      - **Logging:** it writes to `logs/daemon.log`.
      - **Desktop takeover:** the desktop also replaces a running daemon that does not accept its desktop token (ADR-0006). The desktop app is single-instance, so two app windows never replace each other's daemon.
    - **Implementation (Phase 3), background mode (ADR-0017 §1):**
      - **Default:** on. The setting is `background` in `desktop.json` in the data directory.
      - **Closing the window** hides it, and the app stays in the tray with its daemon.
-     - **The tray menu** offers "Open Zenobox", "Run in the background" (a check mark) and "Quit Zenobox". Quitting stops the app's own daemon, and with it scheduled work. Clicking the icon, or launching the app again, brings the window back.
+     - **The tray menu** offers "Open Regards", "Run in the background" (a check mark) and "Quit Regards". Quitting stops the app's own daemon, and with it scheduled work. Clicking the icon, or launching the app again, brings the window back.
      - **Start at login:** the app is registered to start at login with `--background`, and then shows no window. This uses the autostart plugin: the Run key on Windows, a LaunchAgent on macOS, an XDG autostart entry on Linux. The entry is rewritten at each start, so it follows the app when it moves. Development builds never register themselves.
      - **Off:** closing the window quits, as in Phase 0, and the login item is removed.
 4. **The core is a library crate** (`core`) with no I/O transport dependencies. The daemon crate wraps it with the IPC server (ADR-0006). Tests run the core in-process.

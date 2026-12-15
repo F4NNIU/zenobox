@@ -1,4 +1,4 @@
-//! The message headers Zenobox shows in lists and uses for threading.
+//! The message headers Regards shows in lists and uses for threading.
 //!
 //! Parsed with `mail-parser`, which decodes RFC 2047 encoded words and
 //! legacy charsets and never panics on malformed input.

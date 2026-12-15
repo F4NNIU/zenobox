@@ -4,7 +4,7 @@ import type { OpenLink } from "./links";
 
 /** A message opened lately, to open again from the search page. */
 export interface Opened {
-  /** Its `zenobox://` link: by Message-ID when it has one, so it still opens once moved. */
+  /** Its `regards://` link: by Message-ID when it has one, so it still opens once moved. */
   link: string;
   subject: string;
   from: Person | null;
@@ -13,10 +13,10 @@ export interface Opened {
 }
 
 /** The last messages opened, newest first, remembered on this computer. */
-const KEY = "zenobox.opened";
+const KEY = "regards.opened";
 const KEEP = 8;
 /** Told to every `useOpened` when the list changes. */
-const CHANGED = "zenobox-opened";
+const CHANGED = "regards-opened";
 
 function load(): Opened[] {
   try {

@@ -68,6 +68,12 @@ const touches = (area) => all || files.some((file) => area.test(file));
 const checks = [];
 const check = (group, name, command, { cwd = root, needs } = {}) => checks.push({ group, name, command, cwd, needs });
 
+// The fork's own rule, which CI does not check: only the files named in
+// scripts/brand.json may speak its name, and the values that keep a database
+// where it is must not drift. It reads the file and the tree, runs in a second,
+// and runs whatever changed.
+check("Brand", "The contract holds", "node scripts/brand.mjs");
+
 if (touches(areas.rust) || touches(areas.desktop)) check("Versions", "One version everywhere", "node scripts/check-version.mjs", { cwd: desktop });
 if (touches(areas.rust)) {
   // CI also sets RUSTFLAGS=-D warnings. Not here: it would build every

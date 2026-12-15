@@ -661,7 +661,7 @@ async fn an_address_tells_its_servers_before_any_are_typed() {
     assert_eq!(gmail.oauth, Some(Provider::Google));
     assert!(gmail.password_help.unwrap().contains("app password"));
     assert!(discover(&mut desktop, "ada@hotmail.com").await.unwrap().oauth_only);
-    // In Thunderbird's database, under Microsoft's servers: Zenobox' own entry decides.
+    // In Thunderbird's database, under Microsoft's servers: Regards' own entry decides.
     let abroad = discover(&mut desktop, "ada@outlook.it").await.unwrap();
     assert_eq!(abroad.source, Some(DiscoverSource::Database));
     assert!(abroad.oauth_only && abroad.provider_name.as_deref() == Some("Outlook.com"));
