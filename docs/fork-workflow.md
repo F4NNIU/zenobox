@@ -125,6 +125,36 @@ Advisories are intentionally handled apart from ordinary PR checks ([CONTRIBUTIN
 
 A note on `npm`: `npm install --package-lock-only` with a different npm version can rewrite unrelated parts of `package-lock.json` (for example optional-package `libc` fields). If that happens, revert the file and re-apply only the intended change; do not commit the incidental rewrite.
 
+## Release branches are cut, not prepared
+
+A `release/x.y.z` branch is a freeze line cut from `main` **at release time**, not a place to develop the next version. Upstream syncs, fixes and features all land on `main` first. When that content is ready and the full gate is green, cut the branch and set the version there:
+
+```
+git switch main && git pull
+git switch -c release/x.y.z
+cd apps/desktop && npm run set-version -- x.y.z
+```
+
+After release, keep the branch as the hot-fix line for that version: land the fix on `main`, cherry-pick it onto `release/x.y.z`, bump the patch with `set-version`, and tag that. Do not delete it — a released build has nowhere else to go for a fix.
+
+### Numbering
+
+The updater reads only our own `latest.json` and compares semver, so our number need not equal upstream's. But two builds sharing a number while differing in content are impossible to discuss in issues and logs. Use:
+
+> **next release = `max(upstream's current version, our last released version)` + one patch**
+
+Upstream at `0.6.0` with our last release `0.5.1` → ship `0.6.1`. Upstream at `0.5.0` with our last release `0.5.1` → ship `0.5.2`. We stay one patch above everything merged in: never equal to upstream, never behind it, and not tied to upstream's release calendar.
+
+Use plain `x.y.z`, never `-fork.N`: rpm treats `-` as its Version/Release separator and the suffix breaks packaging. `set-version.mjs` keeps the five version-carrying files (`Cargo.toml`, `Cargo.lock`, `apps/desktop/package.json`, `package-lock.json`, `tauri.conf.json`) in step.
+
+### Keep `main` on upstream's version
+
+Version files are upstream's text. Leave upstream's number on `main` so an upstream bump merges without a conflict, and set our release number only on the release branch. If `main` is carrying a number left over from an earlier release branch, bring it back to upstream's at the next sync.
+
+### Publishing
+
+Tag the release branch (`git tag v<x.y.z>`), push it, and let `release.yml` check the tag against the version, create a draft, and wait for approval of the `release` environment. Publish the draft only after CI and a smoke test on an upgraded copy of a production database. After publishing, check that `latest.json` names our version and that the `Zenobox_<version>_*` assets exist: an update that resolves to the upstream repo is worse than one that finds nothing.
+
 ## Day-to-day commands
 
 ```
@@ -142,11 +172,12 @@ git switch -c feat/<name>
 # ... work; run node scripts/check.mjs ...
 # open a PR into main
 
-# Cut a release (from main)
+# Cut a release (from main, on release day; keep main on upstream's version)
 git switch main && git pull
 git switch -c release/x.y.z
 cd apps/desktop && npm run set-version -- x.y.z
 git tag v<version> && git push origin release/x.y.z --tags
+# keep release/x.y.z as the hot-fix line; do not develop on it
 ```
 
 See [releasing.md](releasing.md) for the full release procedure.
