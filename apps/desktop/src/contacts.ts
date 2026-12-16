@@ -74,6 +74,8 @@ export interface Contact {
   title?: string;
   emails: Labelled[];
   phones: Labelled[];
+  /** Postal addresses, each as one line. */
+  addresses?: Labelled[];
   categories: string[];
   has_photo: boolean;
 }
@@ -128,6 +130,9 @@ export const setContactBooks = (accountId: string, books: string[]) =>
   });
 
 /** Forget the server, its contacts and its password. */
+/** Ask the server for its address books again: new ones listed and not used, gone ones removed. */
+export const refreshContactBooks = (accountId: string) => invoke<ContactsSource>("contacts_refresh_books", { accountId });
+
 export const disconnectContacts = (accountId: string) =>
   invoke<{ removed: boolean }>("contacts_disconnect", { accountId }).then((result) => {
     void refreshPhotos();
@@ -163,6 +168,14 @@ export const removeImportedContacts = (accountId: string, url: string) =>
 export const lookupContacts = (address: string) =>
   invoke<{ contacts: Contact[] }>("contacts_lookup", { address }).then((result) => result.contacts);
 
+/**
+ * Save a sender as a `.vcf` file in the system's dialog, for the contacts
+ * app to take in (Regards never writes to the server). The path, or null
+ * when the dialog was cancelled.
+ */
+export const saveContactCard = (name: string | null, address: string) =>
+  invoke<string | null>("contact_save", { name: name ?? "", address });
+
 // --- Photos, for avatars ------------------------------------------------------
 
 /** Addresses asked at once, at most (the daemon's limit). */
@@ -173,6 +186,8 @@ const KEPT_MS = 10 * 60 * 1000;
 interface Kept {
   /** A data URL, or null: no photo. */
   url: string | null;
+  /** In the person's contacts, photo or not. */
+  known: boolean;
   at: number;
 }
 
@@ -209,29 +224,37 @@ async function flush(): Promise<void> {
   if (waiting.size > 0) flushing = window.setTimeout(() => void flush(), 0);
   const at = Date.now();
   let found: { address: string; media_type: string; data: string }[] = [];
+  let known = new Set<string>();
   try {
-    found = (await invoke<{ photos: typeof found }>("contacts_photos", { addresses: asked })).photos;
+    const result = await invoke<{ photos: typeof found; known?: string[] }>("contacts_photos", { addresses: asked });
+    found = result.photos;
+    known = new Set(result.known ?? []);
   } catch {
     // No photo is no harm: the initials stay.
   }
-  for (const address of asked) kept.set(address, { url: null, at });
-  for (const photo of found) kept.set(photo.address, { url: `data:${photo.media_type};base64,${photo.data}`, at });
+  for (const address of asked) kept.set(address, { url: null, known: known.has(address), at });
+  for (const photo of found) kept.set(photo.address, { url: `data:${photo.media_type};base64,${photo.data}`, known: true, at });
   for (const listener of listeners) listener();
 }
 
-function photoOf(address: string): string | null {
+/** What is kept for an address, asking for it when it is not or it is old; null while no account has contacts. */
+function keptOf(address: string): Kept | null {
   if (!photosOn) return null;
-  const known = kept.get(address);
-  if (known && Date.now() - known.at < KEPT_MS) return known.url;
+  const entry = kept.get(address);
+  if (entry && Date.now() - entry.at < KEPT_MS) return entry;
   if (!waiting.has(address)) {
     waiting.add(address);
     flushing ??= window.setTimeout(() => void flush(), 30);
   }
-  return known?.url ?? null;
+  return entry ?? null;
 }
 
-/** The photo of this address in the person's contacts, as a data URL; null when there is none. */
-export function useContactPhoto(address: string | null | undefined): string | null {
+function photoOf(address: string): string | null {
+  return keptOf(address)?.url ?? null;
+}
+
+/** Follow what is kept for an address: a change re-renders. */
+function useKept(address: string | null | undefined): string | null {
   const key = address?.trim().toLowerCase() || null;
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -242,5 +265,20 @@ export function useContactPhoto(address: string | null | undefined): string | nu
       listeners.delete(listener);
     };
   }, [key]);
+  return key;
+}
+
+/**
+ * Whether this address is in the person's contacts: null while no account
+ * has contacts (then nobody is "unknown") or until the answer comes.
+ */
+export function useKnownContact(address: string | null | undefined): boolean | null {
+  const key = useKept(address);
+  return key ? (keptOf(key)?.known ?? null) : null;
+}
+
+/** The photo of this address in the person's contacts, as a data URL; null when there is none. */
+export function useContactPhoto(address: string | null | undefined): string | null {
+  const key = useKept(address);
   return key ? photoOf(key) : null;
 }

@@ -120,16 +120,17 @@ People keep their contacts on a server and sync them to their phone with CardDAV
 | `contacts.discover` | app | Find the server and its address books for an account and a login, without saving |
 | `contacts.connect` | app | Save the server, login and ticked books, then sync |
 | `contacts.set_books` | app | Change which books are used |
+| `contacts.refresh_books` | app | Ask the server for its books again: new ones listed and not used, gone ones removed |
 | `contacts.disconnect` | app | Forget the server, its contacts and its password |
 | `contacts.sync` | app | Sync now |
 | `contacts.status` | app | Each account's server: books, counts, last sync, last error |
 | `contacts.lookup` | Read | The contacts that have an address |
 | `contacts.search` | Read | Contacts by name, organization or address |
-| `contacts.photos` | app | Photos for addresses, as bytes, for avatars |
+| `contacts.photos` | app | Photos for addresses, as bytes, for avatars; with `known`, the addresses among them that are in the contacts at all, so the list can grey the strangers |
 | `contacts.import` | app | Import a `.vcf` file the person chose as one of the account's books (§10) |
 | `contacts.remove_import` | app | Remove an imported book and its contacts |
 
-- `people.suggest` takes contacts into account by itself, with no new parameter.
+- `people.suggest` takes contacts into account by itself, with no new parameter. Each suggestion says whether it is a contact, and from which book and organization, so the composer can group them.
 - The CLI and MCP gain a `contacts` tool (search and lookup) at the Read level.
 
 ### 9. Order of work

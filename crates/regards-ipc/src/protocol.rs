@@ -351,6 +351,9 @@ pub mod methods {
     /// Use these books of the server, and not the others
     /// ([`ContactsBooksParams`](super::ContactsBooksParams)): its [`ContactsSource`](super::ContactsSource).
     pub const CONTACTS_SET_BOOKS: &str = "contacts.set_books";
+    /// Ask the server for its address books again ([`AccountRef`](super::AccountRef)):
+    /// new ones are listed, not used; those gone leave. Its [`ContactsSource`](super::ContactsSource).
+    pub const CONTACTS_REFRESH_BOOKS: &str = "contacts.refresh_books";
     /// Forget an account's contacts server, its contacts and its password
     /// ([`AccountRef`](super::AccountRef)). `{ "removed": bool }`.
     pub const CONTACTS_DISCONNECT: &str = "contacts.disconnect";
@@ -1461,6 +1464,10 @@ pub struct MessageSummary {
     /// back to it (a snooze that ended, a reminder), listed by when it did.
     #[serde(default)]
     pub listed_at: i64,
+    /// Its sender is blocked, by address or domain, in its account: the
+    /// list dims it (its mail goes to Junk).
+    #[serde(default)]
+    pub blocked: bool,
 }
 
 fn one() -> u32 {
@@ -1791,6 +1798,12 @@ pub struct SenderView {
     /// Quiet, by address or domain: their new mail tells of nothing.
     #[serde(default)]
     pub quiet: bool,
+    /// When the first message the account holds from them arrived (Unix ms).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_at: Option<i64>,
+    /// How many messages from them the account holds, in every folder.
+    #[serde(default)]
+    pub received: u32,
 }
 
 /// Parameters of [`methods::SENDER_SET_IMAGES`].
@@ -2828,7 +2841,25 @@ pub struct PeopleForgetResult {
 /// lately; no-reply and blocked addresses left out).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PeopleSuggestResult {
-    pub people: Vec<Person>,
+    pub people: Vec<SuggestedPerson>,
+}
+
+/// Someone suggested: a name and an address, like a [`Person`], and where
+/// they come from. From the person's contacts (ADR-0022): `contact` is
+/// true, with the book's name and their organization when the card has
+/// them. Else from the mail the account had with them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct SuggestedPerson {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
+    #[serde(default)]
+    pub contact: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub book: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organization: Option<String>,
 }
 
 /// Parameters of [`methods::CONTACTS_DISCOVER`]: an account, and the login
@@ -3033,6 +3064,9 @@ pub struct ContactView {
     /// Lower case, the preferred first.
     pub emails: Vec<LabelledValue>,
     pub phones: Vec<LabelledValue>,
+    /// Postal addresses, each as one line.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub addresses: Vec<LabelledValue>,
     pub categories: Vec<String>,
     /// Ask [`methods::CONTACTS_PHOTOS`] for it.
     pub has_photo: bool,
@@ -3066,6 +3100,10 @@ pub struct ContactPhoto {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContactsPhotosResult {
     pub photos: Vec<ContactPhoto>,
+    /// Those of the addresses asked that are a contact's, lower case, with
+    /// or without a photo: the app tells someone known from someone not.
+    #[serde(default)]
+    pub known: Vec<String>,
 }
 
 /// Why a contacts server could not be used: `data.reason` of

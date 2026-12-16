@@ -34,6 +34,7 @@ import { AddAccountDialog } from "./AddAccount";
 import { accessAsker, usePendingAccessRequests } from "./AccessRequests";
 import { HoldsDialog, usePendingHolds } from "./AgentHolds";
 import { AskUpdates, useUpdateStatus } from "./UpdateCheck";
+import { AskMailApp } from "./MailAppAsk";
 import { Avatar } from "./Avatar";
 import { Composer } from "./Composer";
 import {
@@ -2320,6 +2321,7 @@ export function App() {
         `avatars-${appPrefs.avatars}`,
         `density-${appPrefs.density}`,
         `preview-${appPrefs.previewLines}`,
+        `unread-${appPrefs.unreadLook}`,
         appPrefs.sidebarCounts ? "" : "no-counts",
       ].join(" ")}
     >
@@ -2470,6 +2472,10 @@ export function App() {
             <AskUpdates
               onAnswer={(on) => updates.status && updates.setStatus({ ...updates.status, checks: on })}
             />
+          )}
+          {/* One question at a time: once updates are answered. */}
+          {updates.status?.checks != null && accounts.length > 0 && (
+            <AskMailApp hidden={composer?.mode === "full"} />
           )}
           {updates.status?.available && composer?.mode !== "full" && (
             <button type="button" className="aside-bubble update" onClick={() => setSettings("support")}>

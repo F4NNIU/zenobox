@@ -1069,6 +1069,51 @@ async fn live_older_mail_is_fetched_in_the_background() {
     handle.abort();
 }
 
+#[tokio::test]
+#[ignore = "needs a real IMAP server (REGARDS_TEST_IMAP, REGARDS_TEST_IMAP_CA)"]
+async fn live_mail_an_earlier_sync_skipped_is_fetched_again() {
+    let live = live();
+    let mut seed = Session::login(&live.server, &live.user, &live.password, &live.tls)
+        .await
+        .unwrap();
+    for n in 1..=5 {
+        seed.append(b"INBOX", &[], &message(n, &format!("Skipped {n}"), "ada@example.test"))
+            .await
+            .unwrap();
+    }
+    let (temp, mut desktop, account, inbox, handle) = daemon_with_account(&live).await;
+    assert_eq!(messages(&mut desktop, inbox).await.messages.len(), 5);
+
+    // As if two responses had come back unreadable (QQ Mail's dates on the
+    // 1st to the 9th): one in the middle, and the newest.
+    let uids = server_uids(&mut seed, b"INBOX").await;
+    let db = rusqlite::Connection::open(DataDirs::at(temp.path()).mail_db()).unwrap();
+    db.busy_timeout(Duration::from_secs(5)).unwrap();
+    let gone = db
+        .execute(
+            "DELETE FROM messages WHERE mailbox_id = ?1 AND uid IN (?2, ?3)",
+            rusqlite::params![inbox, uids[2], uids[4]],
+        )
+        .unwrap();
+    assert_eq!(gone, 2);
+    drop(db);
+
+    // Dovecot has QRESYNC, which skips the deletion check: the first sync of
+    // this daemon run still looks for what is missing.
+    let result = sync(&mut desktop, &account.id).await;
+    assert_eq!(result.unreadable, 0);
+    let subjects: std::collections::BTreeSet<String> = messages(&mut desktop, inbox)
+        .await
+        .messages
+        .into_iter()
+        .map(|m| m.subject)
+        .collect();
+    assert_eq!(subjects, (1..=5).map(|n| format!("Skipped {n}")).collect());
+
+    seed.logout().await;
+    handle.abort();
+}
+
 /// Wait until the account's push connection is (or is no longer) up.
 async fn push_becomes(desktop: &mut Client, account_id: &str, active: bool) {
     let deadline = Instant::now() + Duration::from_secs(15);
@@ -3148,7 +3193,19 @@ async fn live_new_senders_can_be_held_accepted_or_blocked() {
         .unwrap();
     sync(&mut desktop, &account.id).await;
     assert!(!subjects(messages(&mut desktop, inbox).await).contains(&"You won again".to_owned()));
-    assert!(subjects(messages(&mut desktop, junk).await).contains(&"You won again".to_owned()));
+    let in_junk = messages(&mut desktop, junk).await.messages;
+    assert!(in_junk.iter().any(|m| m.subject == "You won again"));
+    assert!(
+        in_junk
+            .iter()
+            .filter(|m| m.subject.starts_with("You won"))
+            .all(|m| m.blocked),
+        "the list dims a blocked sender's rows"
+    );
+    assert!(
+        messages(&mut desktop, inbox).await.messages.iter().all(|m| !m.blocked),
+        "the others are not dimmed"
+    );
 
     // Undo: the first comes back, and the domain is no longer blocked.
     let _: UndoResult = desktop
@@ -3160,14 +3217,17 @@ async fn live_new_senders_can_be_held_accepted_or_blocked() {
         )
         .await
         .unwrap();
-    let id = messages(&mut desktop, junk)
+    let again = messages(&mut desktop, junk)
         .await
         .messages
         .into_iter()
         .find(|m| m.subject == "You won again")
-        .unwrap()
-        .id;
-    let why: ExplainResult = desktop.call(methods::MESSAGE_EXPLAIN, MessageRef { id }).await.unwrap();
+        .unwrap();
+    assert!(!again.blocked, "no longer dimmed once unblocked");
+    let why: ExplainResult = desktop
+        .call(methods::MESSAGE_EXPLAIN, MessageRef { id: again.id })
+        .await
+        .unwrap();
     assert!(!why.sender.unwrap().blocked);
 
     seed.logout().await;

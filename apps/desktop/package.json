@@ -1,7 +1,7 @@
 {
   "name": "regards-desktop",
   "private": true,
-  "version": "0.5.1",
+  "version": "0.6.0",
   "type": "module",
   "license": "Apache-2.0 OR MIT",
   "scripts": {
@@ -10,8 +10,7 @@
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
     "test": "vitest run",
-    "release": "tauri build --config src-tauri/tauri.release.json",
-    "set-version": "node scripts/set-version.mjs"
+    "release": "tauri build --config src-tauri/tauri.release.json"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.4",

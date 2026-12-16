@@ -12,6 +12,7 @@ import {
 import type { Person } from "./accounts";
 import { type Action, actionTitle, choose } from "./actions";
 import { Avatar } from "./Avatar";
+import { useKnownContact } from "./contacts";
 import { dateSection, laterDate, listDate, peopleShort, personName } from "./format";
 import { Icon, type IconName } from "./icons";
 import type { ListItem, MessageFeed } from "./mail";
@@ -213,6 +214,7 @@ function rowState(item: ListItem, snoozedUntil: number | null): string {
     item.reminded ? t("no reply yet") : item.remind_at !== null ? t("reminder set") : null,
     item.thread_size !== undefined && item.thread_size > 1 ? tn(item.thread_size, "1 message", "{count} messages") : null,
     snoozedUntil !== null ? t("snoozed until {when}", { when: laterDate(snoozedUntil) }) : null,
+    item.blocked ? t("blocked sender") : null,
   ].filter(Boolean);
   return marks.length > 0 ? `${marks.join(", ")}: ` : "";
 }
@@ -525,6 +527,7 @@ export function MessageList({
           isPicked ? "picked" : "",
           item.done ? "done-row" : "",
           screen ? "screening" : "",
+          item.blocked ? "blocked" : "",
         ].join(" ")}
         onMouseEnter={() => {
           hovered.current = item.id;
@@ -559,10 +562,8 @@ export function MessageList({
         >
           <span className="sr-only">{rowState(item, snoozedUntil)}</span>
           <span className="dot" aria-hidden="true" />
-          <span className="row-avatar">
-            <Avatar person={correspondent(item, own)} size="sm" colour={accountColour(prefs, item.accountId)} />
-          </span>
-          <span className="from">{who(item, own)}</span>
+          <RowAvatar person={correspondent(item, own)} colour={accountColour(prefs, item.accountId)} blocked={item.blocked} />
+          <RowFrom person={correspondent(item, own)} text={who(item, own)} />
           <span className={labels.length > 0 && labelsInSubject ? "subject with-labels" : "subject"}>
             {item.pinned && <Icon name="pinFilled" size={13} className="pinned" />}
             {item.muted && (
@@ -1304,6 +1305,39 @@ function Skeleton({ mode }: { mode: "single" | "split" }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+/**
+ * The row's picture: a contact's photo or coloured initials; a grey monogram
+ * for someone not in the person's contacts, once they have some.
+ */
+function RowAvatar({ person, colour, blocked }: { person: Person | null; colour: string | null; blocked?: boolean }) {
+  const known = useKnownContact(person?.address);
+  return (
+    <span className="row-avatar">
+      {blocked ? (
+        // A blocked sender: a struck circle in place of their face, and the row dimmed.
+        <span className="avatar sm plain avatar-blocked" title={t("Blocked sender")} aria-hidden="true">
+          <Icon name="junk" size={14} />
+        </span>
+      ) : (
+        <Avatar person={person} size="sm" colour={colour} plain={known === false} />
+      )}
+    </span>
+  );
+}
+
+/** The row's name; for someone not in the contacts, their address after it, so a stranger reads as one. */
+function RowFrom({ person, text }: { person: Person | null; text: string }) {
+  const known = useKnownContact(person?.address);
+  const address = person?.address ?? "";
+  const stranger = known === false && Boolean(person?.name) && text !== address;
+  return (
+    <span className="from">
+      {text}
+      {stranger && <span className="from-address">{address}</span>}
+    </span>
   );
 }
 

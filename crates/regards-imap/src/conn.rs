@@ -1,7 +1,7 @@
 //! A small command/response layer over imap-next's client state machine.
 
 use crate::ImapError;
-use crate::quirks::{NormalizedClient, ServerQuirks};
+use crate::quirks::NormalizedClient;
 use imap_next::client::{Client, Event, Options};
 use imap_next::stream::{Error as StreamError, Stream};
 use imap_types::auth::{AuthMechanism, AuthenticateData};
@@ -56,7 +56,7 @@ impl Conn {
     /// Wrap a stream connected to `host` and wait for the server greeting.
     pub(crate) async fn open(mut stream: Stream, host: &str) -> Result<(Self, Greeting<'static>), ImapError> {
         let log = Conversation::new("imap", host);
-        let mut client = NormalizedClient::new(Client::new(Options::default()), ServerQuirks::for_host(host));
+        let mut client = NormalizedClient::new(Client::new(Options::default()));
         let greeting = tokio::time::timeout(COMMAND_TIMEOUT, async {
             loop {
                 match stream.next(&mut client).await {
@@ -119,7 +119,7 @@ impl Conn {
         self.log
             .client(&format!("{} AUTHENTICATE XOAUTH2 [redacted]", tag.inner()));
         let initial_response = initial.then(|| Secret::new(Cow::Owned(sasl.clone())));
-        self.client.enqueue_command(Command {
+        self.client.inner_mut().enqueue_command(Command {
             tag: tag.clone(),
             body: CommandBody::Authenticate {
                 mechanism: AuthMechanism::XOAuth2,
@@ -137,6 +137,7 @@ impl Conn {
                         sent = true;
                         let _ = self
                             .client
+                            .inner_mut()
                             .set_authenticate_data(AuthenticateData::Continue(Secret::new(Cow::Owned(data))));
                     }
                     Event::AuthenticateStatusReceived {
@@ -173,7 +174,9 @@ impl Conn {
             self.exists = None;
             self.changed = false;
         }
-        self.client.enqueue_command(Command { tag: tag.clone(), body });
+        self.client
+            .inner_mut()
+            .enqueue_command(Command { tag: tag.clone(), body });
         let reply = tokio::time::timeout(COMMAND_LIMIT, self.finish(&tag, skip_malformed, selecting, name))
             .await
             .map_err(|_| ImapError::Timeout(name))
@@ -304,7 +307,7 @@ impl Conn {
         }
         let tag = self.tags.generate();
         self.log.client(&format!("{} IDLE", tag.inner()));
-        self.client.enqueue_command(Command {
+        self.client.inner_mut().enqueue_command(Command {
             tag: tag.clone(),
             body: CommandBody::Idle,
         });
@@ -361,7 +364,7 @@ impl Conn {
         // What ended this IDLE is reported now; what comes with its end is news.
         self.changed = false;
         self.log.client("DONE");
-        self.client.set_idle_done();
+        self.client.inner_mut().set_idle_done();
         let reply = tokio::time::timeout(COMMAND_LIMIT, self.finish(&tag, false, false, "ending IDLE"))
             .await
             .map_err(|_| ImapError::Timeout("ending IDLE"))??;
