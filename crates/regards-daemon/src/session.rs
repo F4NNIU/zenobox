@@ -3,7 +3,7 @@
 use crate::{
     State, access, access_requests, accounts, actions, agents, assistant, attachments, audit, compose, contacts,
     context, discover, draft_sync, erase, folders, holds, identities, invitations, labels, mail, notes, notices, oauth,
-    people, prefetch, queue, routes, saved, scheduler, signatures, smart, templates, unsubscribe, voice,
+    people, prefetch, queue, routes, rules, saved, scheduler, signatures, smart, templates, unsubscribe, voice,
 };
 use regards_core::agents::Access;
 use regards_core::build_info::{BUILD_ID, VERSION};
@@ -570,6 +570,26 @@ impl Session {
                 self.require_ui()?;
                 saved::remove(&self.state, params(request)?).await
             }
+            methods::RULE_LIST => {
+                self.require_ui()?;
+                rules::list(&self.state, params(request)?).await
+            }
+            methods::RULE_SAVE => {
+                self.require_ui()?;
+                rules::save(&self.state, params(request)?).await
+            }
+            methods::RULE_REORDER => {
+                self.require_ui()?;
+                rules::reorder(&self.state, params(request)?).await
+            }
+            methods::RULE_REMOVE => {
+                self.require_ui()?;
+                rules::remove(&self.state, params(request)?).await
+            }
+            methods::RULE_RUN => {
+                self.require_ui()?;
+                rules::run(&self.state, params(request)?).await
+            }
             methods::TEMPLATE_LIST => {
                 self.require_ui()?;
                 templates::list(&self.state).await
@@ -780,6 +800,10 @@ impl Session {
             methods::CONTACTS_SET_BOOKS => {
                 self.require_ui()?;
                 contacts::set_books(&self.state, params(request)?).await
+            }
+            methods::CONTACTS_REFRESH_BOOKS => {
+                self.require_ui()?;
+                contacts::refresh_books(&self.state, params(request)?).await
             }
             methods::CONTACTS_DISCONNECT => {
                 self.require_ui()?;

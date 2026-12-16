@@ -82,6 +82,7 @@ fn lena() -> String {
     format!(
         "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:lena-1\r\nFN:Lena Okafor\r\nORG:Garden Club\r\n\
          EMAIL;TYPE=work:Lena@Example.test\r\nTEL;TYPE=cell:+41 22 000 00 00\r\n\
+         ADR;TYPE=home:;;Rue du Jardin 3;Genève;;1201;Switzerland\r\n\
          PHOTO;ENCODING=b;TYPE=PNG:{photo}\r\nEND:VCARD\r\n"
     )
 }
@@ -322,6 +323,10 @@ async fn a_server_is_found_synced_read_and_forgotten() {
         (Some("Lena Okafor"), Some("Garden Club"), Some("Contacts"))
     );
     assert_eq!(lena.phones[0].label.as_deref(), Some("cell"));
+    assert_eq!(
+        (lena.addresses[0].value.as_str(), lena.addresses[0].label.as_deref()),
+        ("Rue du Jardin 3, 1201 Genève, Switzerland", Some("home"))
+    );
     assert!(lena.has_photo);
 
     let suggested: PeopleSuggestResult = desktop
@@ -342,6 +347,14 @@ async fn a_server_is_found_synced_read_and_forgotten() {
         (Some("Lena Okafor"), Some("lena@example.test")),
         "a contact is suggested before any mail with them"
     );
+    assert!(suggested.people[0].contact, "and said to be one");
+    assert_eq!(
+        (
+            suggested.people[0].book.as_deref(),
+            suggested.people[0].organization.as_deref()
+        ),
+        (Some("Contacts"), Some("Garden Club"))
+    );
 
     let photos: ContactsPhotosResult = desktop
         .call(
@@ -354,6 +367,11 @@ async fn a_server_is_found_synced_read_and_forgotten() {
         .unwrap();
     assert_eq!(photos.photos.len(), 1);
     assert_eq!(photos.photos[0].media_type, "image/png");
+    assert_eq!(
+        photos.known,
+        vec!["lena@example.test".to_owned()],
+        "known, the stranger not"
+    );
 
     // Lena removed and Sam added on the server: only the change is fetched.
     version.store(2, Ordering::SeqCst);

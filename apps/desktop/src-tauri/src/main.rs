@@ -18,9 +18,11 @@ mod badge;
 mod clipboard;
 mod command_line;
 mod compose_window;
+mod dev;
 mod drops;
 mod lang;
 mod links;
+mod mail_app;
 mod mail_frame;
 mod menu;
 mod notify;
@@ -50,7 +52,8 @@ use regards_ipc::protocol::{
     MuteParams, NoteAddParams, NoteAddResult, NoteListParams, NoteListResult, NoteRef, NoteRemoved,
     NoteSetEnabledParams, NoteSettings, NoteUpdateParams, NoteView, NotesForgotten, OauthFlowRef, OauthProvidersResult,
     OauthStartParams, OauthStartResult, OutboxListResult, OutboxRef, OutboxRescheduleParams, OutboxUndoResult,
-    PinParams, Principal, PriorityParams, RemindParams, RouteAddParams, RouteListResult, RouteRef,
+    PinParams, Principal, PriorityParams, RemindParams, RouteAddParams, RouteListResult, RouteRef, RuleListParams,
+    RuleListResult, RuleRef, RuleReorderParams, RuleRunParams, RuleRunResult, RuleSaveParams, RuleView,
     SavedSearchListResult, SavedSearchOrderParams, SavedSearchRef, SavedSearchSaveParams, SavedSearchView, Screening,
     ScreeningParams, SearchParams, SearchResult, Section, SenderBlockParams, SenderBlockedResult, SenderImagesParams,
     SenderImagesResult, SenderQuietParams, SenderSetParams, SenderSetResult, ServerCheckParams, ServerCheckResult,
@@ -619,6 +622,19 @@ async fn contacts_disconnect(bridge: State<'_, Bridge>, account_id: String) -> R
         .map_err(describe)
 }
 
+/// Ask the account's contacts server for its address books again.
+#[tauri::command]
+async fn contacts_refresh_books(
+    bridge: State<'_, Bridge>,
+    account_id: String,
+) -> Result<regards_ipc::protocol::ContactsSource, String> {
+    let mut client = bridge.connect().await?.client;
+    client
+        .call(methods::CONTACTS_REFRESH_BOOKS, AccountRef { account_id })
+        .await
+        .map_err(describe)
+}
+
 /// Sync the contacts now: one account's server, or every one.
 #[tauri::command]
 async fn contacts_sync(bridge: State<'_, Bridge>, account_id: Option<String>) -> Result<Value, String> {
@@ -664,6 +680,46 @@ async fn contacts_import(
         .await
         .map(Some)
         .map_err(describe)
+}
+
+/// Hand a sender to the contacts app as a `.vcf` file. Regards never writes
+/// to the contacts server (ADR-0022), so the card is saved for the person to
+/// add where they keep their contacts. The path saved to, or None if they
+/// cancelled.
+#[tauri::command]
+async fn contact_save(app: AppHandle, name: String, address: String) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let address = address.trim();
+    let shown = if name.trim().is_empty() { address } else { name.trim() };
+    // A vCard's text values escape backslashes, semicolons, commas and line breaks.
+    let escaped = |text: &str| {
+        text.replace('\\', "\\\\")
+            .replace(';', "\\;")
+            .replace(',', "\\,")
+            .replace(['\r', '\n'], " ")
+    };
+    let card = format!(
+        "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:{}\r\nN:;{};;;\r\nEMAIL;TYPE=INTERNET:{}\r\nEND:VCARD\r\n",
+        escaped(shown),
+        escaped(shown),
+        address
+    );
+    let mut dialog = app
+        .dialog()
+        .file()
+        .set_title(lang::tr("Save contact"))
+        .set_file_name(regards_core::attachment::file_name(Some(&format!("{shown}.vcf")), ""))
+        .add_filter(lang::tr("Contacts (vCard)"), &["vcf"]);
+    if let Ok(downloads) = app.path().download_dir() {
+        dialog = dialog.set_directory(downloads);
+    }
+    let picked = tauri::async_runtime::spawn_blocking(move || dialog.blocking_save_file())
+        .await
+        .map_err(|error| error.to_string())?;
+    let Some(path) = picked else { return Ok(None) };
+    let path = path.into_path().map_err(|error| error.to_string())?;
+    std::fs::write(&path, card).map_err(|error| format!("could not save the contact: {error}"))?;
+    Ok(Some(path.to_string_lossy().into_owned()))
 }
 
 /// Remove a book imported from a file, with its contacts.
@@ -1882,6 +1938,53 @@ async fn saved_search_remove(bridge: State<'_, Bridge>, id: i64) -> Result<(), S
     Ok(())
 }
 
+/// Folder rules: sort incoming inbox mail into folders automatically.
+#[tauri::command]
+async fn rule_list(bridge: State<'_, Bridge>, account_id: Option<String>) -> Result<RuleListResult, String> {
+    let mut client = bridge.connect().await?.client;
+    client
+        .call(methods::RULE_LIST, RuleListParams { account_id })
+        .await
+        .map_err(describe)
+}
+
+#[tauri::command]
+async fn rule_save(bridge: State<'_, Bridge>, rule: RuleSaveParams) -> Result<RuleView, String> {
+    let mut client = bridge.connect().await?.client;
+    client.call(methods::RULE_SAVE, rule).await.map_err(describe)
+}
+
+#[tauri::command]
+async fn rule_reorder(bridge: State<'_, Bridge>, account_id: String, ids: Vec<i64>) -> Result<Value, String> {
+    let mut client = bridge.connect().await?.client;
+    client
+        .call(methods::RULE_REORDER, RuleReorderParams { account_id, ids })
+        .await
+        .map_err(describe)
+}
+
+#[tauri::command]
+async fn rule_remove(bridge: State<'_, Bridge>, id: i64) -> Result<Value, String> {
+    let mut client = bridge.connect().await?.client;
+    client
+        .call(methods::RULE_REMOVE, RuleRef { id })
+        .await
+        .map_err(describe)
+}
+
+#[tauri::command]
+async fn rule_run(
+    bridge: State<'_, Bridge>,
+    account_id: String,
+    rule_id: Option<i64>,
+) -> Result<RuleRunResult, String> {
+    let mut client = bridge.connect().await?.client;
+    client
+        .call(methods::RULE_RUN, RuleRunParams { account_id, rule_id })
+        .await
+        .map_err(describe)
+}
+
 /// Templates: text to start a message with, by name.
 #[tauri::command]
 async fn template_list(bridge: State<'_, Bridge>) -> Result<TemplateListResult, String> {
@@ -2344,6 +2447,9 @@ fn notifications_set(background: State<'_, background::Background>, on: bool) ->
 
 fn main() {
     applog::start(DataDirs::resolve().ok().as_ref());
+    // A development build is its own app, beside the installed one.
+    let mut context = tauri::generate_context!();
+    dev::separate(&mut context);
     let app = tauri::Builder::default()
         // Must come first: a second app instance would replace this one's daemon.
         .plugin(tauri_plugin_dialog::init())
@@ -2395,9 +2501,11 @@ fn main() {
             background::setup(app)?;
             // The Edit menu's plain paste, where there is a menu bar (menu.rs).
             menu::install(app.handle())?;
-            // Installers register the scheme; a development build does it itself.
-            #[cfg(all(debug_assertions, any(windows, target_os = "linux")))]
-            let _ = app.deep_link().register_all();
+            // Installers register the scheme; a development build does it
+            // itself, unless another program has it, such as the installed app.
+            if cfg!(debug_assertions) && dev::may_take_links("zenobox") {
+                let _ = app.deep_link().register_all();
+            }
             let handle = app.handle().clone();
             app.deep_link().on_open_url(move |event| {
                 links::open(&handle, event.urls().iter().map(ToString::to_string), false);
@@ -2469,11 +2577,13 @@ fn main() {
             contacts_discover,
             contacts_connect,
             contacts_set_books,
+            contacts_refresh_books,
             contacts_disconnect,
             contacts_sync,
             contacts_status,
             contacts_import,
             contacts_remove_import,
+            contact_save,
             contacts_lookup,
             contacts_photos,
             compose_window::composer_window,
@@ -2493,8 +2603,8 @@ fn main() {
             prefetch_get,
             prefetch_set,
             account_set_auto_copy,
-            links::mail_app_status,
-            links::make_mail_app,
+            mail_app::mail_app_status,
+            mail_app::make_mail_app,
             badge::badge_settings,
             badge::set_badge_settings,
             support::support_settings,
@@ -2587,6 +2697,9 @@ fn main() {
             draft_update,
             draft_delete,
             draft_set_from,
+            route_list,
+            route_add,
+            route_remove,
             identity_list,
             route_list,
             route_add,
@@ -2597,6 +2710,11 @@ fn main() {
             saved_search_save,
             saved_search_reorder,
             saved_search_remove,
+            rule_list,
+            rule_save,
+            rule_reorder,
+            rule_remove,
+            rule_run,
             template_list,
             template_save,
             draft_use_template,
@@ -2623,7 +2741,7 @@ fn main() {
             outbox_send_again,
             outbox_dismiss
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("failed to start the Zenobox desktop app");
 
     app.run(|app, event| match event {

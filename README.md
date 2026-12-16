@@ -95,12 +95,14 @@ Release builds ignore `REGARDS_DEV_EXTRA_CA`.
 
 **The desktop app owns the daemon it uses.** Only a daemon the app started itself can give it desktop access ([ADR-0006](docs/adr/0006-local-ipc-and-security.md)). When the app finds a daemon started some other way, for example by `regards daemon run`, it replaces it with its own. Closing the window leaves Regards in the tray (background mode, on by default), so mail keeps arriving and scheduled mail goes out; Quit stops the app and its daemon.
 
-During development, point Regards at a throwaway data directory so it never touches real data:
+**A development build keeps its own data.** A debug build (`npm run tauri dev`, `cargo run`) uses `Regards-dev` beside the installed app's data directory: `%LOCALAPPDATA%\Regards-dev` on Windows, `~/Library/Application Support/Regards-dev` on macOS, `$XDG_DATA_HOME/Regards-dev` on Linux. So it never opens or migrates the installed app's mail. For a clean start, point it at a throwaway data directory instead:
 
 ```sh
 REGARDS_DATA_DIR=/tmp/regards-dev regards daemon run      # macOS / Linux
 $env:REGARDS_DATA_DIR="$env:TEMP\regards-dev"; regards daemon run   # Windows PowerShell
 ```
+
+**It runs beside the installed app.** A debug build of the desktop app is a second app, `app.regards.desktop.dev`, with its own WebView data, and it says "Regards (dev)" in its title and in the tray. It makes `regards://` links its own only while no other program has them, so the installed app keeps its links.
 
 Set `REGARDS_LOG=debug` for verbose daemon logs.
 

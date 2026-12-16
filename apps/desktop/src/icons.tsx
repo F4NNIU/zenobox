@@ -138,8 +138,10 @@ const PATHS = {
   ),
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  chevronUp: <path d="M6.5 14.5 12 9l5.5 5.5" />,
   chevronDown: <path d="M6.5 9.5 12 15l5.5-5.5" />,
   chevronRight: <path d="M9.5 6.5 15 12l-5.5 5.5" />,
+  filter: <path d="M4 6h16l-6.2 7.2V19l-3.6-1.8v-4z" />,
   sidebar: (
     <>
       <rect x="3" y="4" width="18" height="16" rx="2.5" />
@@ -231,6 +233,12 @@ const PATHS = {
     <>
       <path d="M9 3.5h6l-.9 5.2 3.4 3.3v1.5h-11V12l3.4-3.3z" />
       <path d="M12 13.5v7" />
+    </>
+  ),
+  place: (
+    <>
+      <path d="M12 21.5s-6.5-5.6-6.5-10.8a6.5 6.5 0 0 1 13 0C18.5 15.9 12 21.5 12 21.5z" />
+      <circle cx="12" cy="10.7" r="2.3" />
     </>
   ),
   pinFilled: (

@@ -12,6 +12,9 @@ pub const DATA_DIR_ENV: &str = "ZENOBOX_DATA_DIR";
 /// Directory name used inside the platform data directory.
 const APP_DIR_NAME: &str = "Zenobox";
 
+/// The same for a debug build: its own data, beside the installed app's.
+const DEV_DIR_NAME: &str = "Zenobox-dev";
+
 /// Locations used by one Zenobox instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DataDirs {
@@ -27,7 +30,7 @@ impl DataDirs {
             return Ok(Self::at(dir));
         }
         let base = dirs::data_local_dir().ok_or(PathError::NoDataDir)?;
-        Ok(Self::at(base.join(APP_DIR_NAME)))
+        Ok(Self::at(base.join(dir_name(cfg!(debug_assertions)))))
     }
 
     /// Use an explicit data directory.
@@ -170,6 +173,12 @@ impl std::fmt::Display for PathError {
 
 impl std::error::Error for PathError {}
 
+/// The data folder's name in the platform data directory: a debug build has
+/// its own (as only a debug build reads `REGARDS_DEV_EXTRA_CA`).
+fn dir_name(debug: bool) -> &'static str {
+    if debug { DEV_DIR_NAME } else { APP_DIR_NAME }
+}
+
 /// 64-bit FNV-1a: small, stable across platforms and Rust versions.
 fn fnv1a64(bytes: &[u8]) -> u64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
@@ -189,6 +198,25 @@ mod tests {
         let dirs = DataDirs::at("/tmp/regards-test");
         assert_eq!(dirs.lock_file(), Path::new("/tmp/regards-test/daemon.lock"));
         assert_eq!(dirs.runtime(), Path::new("/tmp/regards-test/run"));
+    }
+
+    #[test]
+    fn a_debug_build_keeps_its_own_folder() {
+        assert_eq!(dir_name(false), "Zenobox");
+        assert_eq!(dir_name(true), "Zenobox-dev");
+        // `cargo test` builds in debug: its default is the dev folder, never
+        // the installed app's.
+        if std::env::var_os(DATA_DIR_ENV).is_none()
+            && let Ok(dirs) = DataDirs::resolve()
+        {
+            let expected = dir_name(cfg!(debug_assertions));
+            assert_eq!(
+                dirs.data().file_name(),
+                Some(expected.as_ref()),
+                "{}",
+                dirs.data().display()
+            );
+        }
     }
 
     #[test]

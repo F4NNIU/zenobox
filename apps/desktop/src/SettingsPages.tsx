@@ -248,9 +248,10 @@ export function GeneralPage({ accounts }: { accounts: AccountSummary[] }) {
 }
 
 /**
- * Regards as the mail app: email links (mailto:) on web pages and in other apps
- * open a new message here. Registered only when the person asks; on Windows the
- * system's Default apps then opens to confirm, and on macOS Mail's settings choose.
+ * Regards as the default mail app: email links (mailto:) on web pages and in
+ * other apps open a new message here. Only when the person asks (here, or once
+ * in the main window: MailAppAsk.tsx); on Windows the system's Default apps then
+ * opens to choose it, and on macOS Mail's settings choose.
  */
 function MailApp() {
   const [status, setStatus] = useState<MailAppStatus | null>(null);
@@ -265,6 +266,8 @@ function MailApp() {
   }, []);
   const make = () => {
     setError(null);
+    // Answered here: the main window does not ask as well.
+    setPrefs({ mailAppAsked: true });
     makeMailApp().then(
       () => {
         setAsked(true);
@@ -284,7 +287,7 @@ function MailApp() {
           ? t("Confirm it in Default apps, which just opened: choose Regards for MAILTO.")
           : t("Email links on web pages and in other apps would open a new message here.");
   return (
-    <Option icon="mail" label={t("Mail app")} description={description}>
+    <Option icon="mail" label={t("Default mail app")} description={description}>
       {status.registered ? (
         <span className="muted mail-app-yes">
           <Icon name="check" size={15} />
@@ -293,7 +296,7 @@ function MailApp() {
       ) : (
         status.can_register && (
           <button type="button" className="btn small" onClick={make}>
-            {t("Make Regards your mail app")}
+            {t("Make Regards your default mail app")}
           </button>
         )
       )}
@@ -463,6 +466,18 @@ export function AppearancePage({
           onChange={(avatars) => setPrefs({ avatars })}
         />
       </Option>
+      <Option icon="image" label={t("Photos from your contacts")} description={t("On the people in your address books, instead of their initials.")}>
+        <Select
+          label={t("Photos from your contacts")}
+          value={prefs.photos}
+          options={[
+            { id: "everywhere", label: t("In the list and on cards") },
+            { id: "cards", label: t("On cards only") },
+            { id: "nowhere", label: t("Nowhere") },
+          ]}
+          onChange={(photos) => setPrefs({ photos })}
+        />
+      </Option>
       <Option icon="text" label={t("Preview lines")} description={t("Lines of each message's start in the list, when it is beside the reader.")}>
         <Select
           label={t("Preview lines")}
@@ -473,6 +488,17 @@ export function AppearancePage({
             { id: 2, label: t("2 lines") },
           ]}
           onChange={(previewLines) => setPrefs({ previewLines: previewLines as Prefs["previewLines"] })}
+        />
+      </Option>
+      <Option icon="circleFilled" label={t("Unread mail")} description={t("How unread messages stand out in the list.")}>
+        <Select
+          label={t("Unread mail")}
+          value={prefs.unreadLook}
+          options={[
+            { id: "band", label: t("A green band") },
+            { id: "plain", label: t("A dot and bold only") },
+          ]}
+          onChange={(unreadLook) => setPrefs({ unreadLook })}
         />
       </Option>
       <LinkRow

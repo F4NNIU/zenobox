@@ -1016,7 +1016,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.9",
 ]
 
 [[package]]
@@ -3032,9 +3032,9 @@ dependencies = [
 
 [[package]]
 name = "moxcms"
-version = "0.8.1"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b"
+checksum = "c43bc72de2af4ccf9054523f29f90a5d5358c7fa55b10cbed92de2208ba71191"
 dependencies = [
  "num-traits",
  "pxfm",
@@ -3966,9 +3966,9 @@ dependencies = [
 
 [[package]]
 name = "pxfm"
-version = "0.1.30"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
+checksum = "9d5207175643fe365c695fd1305b42d6092df342c55a9e9468fed7f65b6ad54f"
 
 [[package]]
 name = "quick-error"
@@ -4122,7 +4122,7 @@ dependencies = [
 
 [[package]]
 name = "regards-cli"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -4141,7 +4141,7 @@ dependencies = [
 
 [[package]]
 name = "regards-core"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "ammonia",
  "dirs 7.0.0",
@@ -4160,7 +4160,7 @@ dependencies = [
 
 [[package]]
 name = "regards-daemon"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "futures-util",
@@ -4187,7 +4187,7 @@ dependencies = [
 
 [[package]]
 name = "regards-desktop"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "getrandom 0.4.3",
  "open",
@@ -4214,7 +4214,7 @@ dependencies = [
 
 [[package]]
 name = "regards-imap"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "chrono",
  "imap-codec",
@@ -4233,7 +4233,7 @@ dependencies = [
 
 [[package]]
 name = "regards-ipc"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "futures-util",
@@ -4252,11 +4252,11 @@ dependencies = [
 
 [[package]]
 name = "regards-ispdb"
-version = "0.5.1"
+version = "0.6.0"
 
 [[package]]
 name = "regards-net"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "futures-util",
  "getrandom 0.4.3",
@@ -4272,7 +4272,7 @@ dependencies = [
 
 [[package]]
 name = "regards-smtp"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "rcgen",
  "regards-core",
@@ -4284,7 +4284,7 @@ dependencies = [
 
 [[package]]
 name = "regards-store"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "regards-core",
  "rusqlite",
@@ -4301,7 +4301,7 @@ dependencies = [
 
 [[package]]
 name = "regards-vault"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "apple-native-keyring-store",
  "keyring-core",
@@ -7402,15 +7402,15 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zune-core"
-version = "0.5.4"
+version = "0.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1a65ee146f41cb456b005bc898af3ab1495ded4ee61ac3637103f40ccacac18"
+checksum = "3514e5fd6f1c692bc739bae3db0800e91556c305919b06c4d757f69be1da4453"
 
 [[package]]
 name = "zune-jpeg"
-version = "0.5.15"
+version = "0.5.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27bc9d5b815bc103f142aa054f561d9187d191692ec7c2d1e2b4737f8dbd7296"
+checksum = "6eb1cee40a2340f6da285a47e41ff72a40a3a62b23ded56a1612683014489165"
 dependencies = [
  "zune-core",
 ]

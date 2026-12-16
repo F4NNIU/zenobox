@@ -11,6 +11,7 @@ import type { Identity } from "../identities";
 import type { Note } from "../notes";
 import type { Signature } from "../signatures";
 import type { Template } from "../templates";
+import type { Rule } from "../rules";
 import type { Invitation, InvitationAnswer } from "../invitations";
 import type { AccessRequest, AgentAccess, AgentActivity, Hold } from "../agents";
 import { type Explanation, type Policy, type Screening, SECTIONS, type Section } from "../smart";
@@ -170,6 +171,53 @@ const invitation: Invitation = {
 };
 let invitationAnswer: InvitationAnswer | null = null;
 
+// Folder rules (Settings › Rules), on the first account. `?rules=gone`: the
+// last one's folder is gone, as after a rename in webmail.
+let rules: Rule[] | null = null;
+function rulesNow(): Rule[] {
+  if (rules) return rules;
+  const first = accounts[0];
+  if (!first) return (rules = []);
+  const folder = (name: string) => first.mailboxes.find((m) => m.name === name)?.id ?? null;
+  const rule = (id: number, fields: Omit<Rule, "id" | "account_id" | "position" | "updated_at">): Rule => ({
+    id,
+    account_id: first.account.id,
+    position: id,
+    updated_at: 0,
+    ...fields,
+  });
+  rules = [
+    rule(1, {
+      name: "Statements and receipts",
+      enabled: true,
+      match_mode: "any",
+      conditions: [
+        { field: "subject", op: "contains", value: "statement" },
+        { field: "subject", op: "contains", value: "receipt" },
+      ],
+      target_mailbox_id: folder("Receipts"),
+      mark_read: false,
+    }),
+    rule(2, {
+      name: "Train tickets",
+      enabled: true,
+      match_mode: "all",
+      conditions: [{ field: "from", op: "ends_with", value: "@northline.example" }],
+      target_mailbox_id: folder("Travel"),
+      mark_read: true,
+    }),
+    rule(3, {
+      name: "Renovation quotes",
+      enabled: false,
+      match_mode: "all",
+      conditions: [{ field: "subject", op: "contains", value: "quote" }],
+      target_mailbox_id: params.get("rules") === "gone" ? null : folder("Projects"),
+      mark_read: false,
+    }),
+  ];
+  return rules;
+}
+
 // Two sample templates; the daemon keeps them by name.
 const templates: Template[] = [
   {
@@ -216,6 +264,10 @@ const imagesFrom = (accountId: string, address: string | null | undefined) => {
   return allowed.has(lower) || allowed.has(`@${lower.split("@")[1]}`);
 };
 const choiceKey = (accountId: string, address: string) => `${accountId} ${address.toLowerCase()}`;
+// `?blocked=@prizes.example`: a sender (or domain) the first account blocked already.
+if (params.get("blocked") && accounts[0]) {
+  choices.set(choiceKey(accounts[0].account.id, params.get("blocked") ?? ""), { policy: null, priority: false, blocked: true });
+}
 // People the sample accounts have written to, besides what is in Sent.
 const KNOWN = new Set([
   "marco@example.com",
@@ -252,6 +304,7 @@ function explanationOf(message: FixtureMessage): Explanation {
   const written =
     KNOWN.has(address) ||
     messages.some((m) => m.mailboxId === sent && [...m.to, ...m.cc].some((p) => p.address?.toLowerCase() === address));
+  const fromThem = messages.filter((m) => m.from.address?.toLowerCase() === address).map((m) => m.received_at);
   const sender = {
     address,
     policy: choice?.policy ?? null,
@@ -259,6 +312,8 @@ function explanationOf(message: FixtureMessage): Explanation {
     written_to: written,
     blocked: choice?.blocked ?? false,
     quiet: choice?.quiet ?? false,
+    first_at: fromThem.length > 0 ? Math.min(...fromThem) : null,
+    received: fromThem.length,
   };
   const local = address.split("@")[0];
   const placed = (section: Section, reason: Explanation["reason"]): Explanation => ({ section, reason, sender, domain });
@@ -761,6 +816,7 @@ function summary(message: FixtureMessage, listedAt = message.received_at): Messa
     has_attachments: message.attachments.length > 0,
     thread_size: messages.filter((m) => m.thread === message.thread).length,
     section: mailboxOf(message.mailboxId)?.role === "inbox" ? explanationOf(message).section : null,
+    blocked: explanationOf(message).sender?.blocked ?? false,
   };
 }
 
@@ -844,7 +900,8 @@ const draftById = (id: number) => {
   return draft;
 };
 
-// Contacts (ADR-0022): one server, connected with ?contacts=on.
+// Contacts (ADR-0022): one server, connected with ?contacts=on (or "needs":
+// it refused the password; "both": a server and a file).
 const DEMO_BOOKS = [
   { url: "https://dav.example.org/ab/me/contacts/", name: "Contacts", suggested: true },
   { url: "https://dav.example.org/ab/me/z-server-generated--system/", name: "Users", suggested: false },
@@ -860,7 +917,7 @@ let contactsSource: {
   needs_password: boolean;
   syncing: boolean;
 } | null =
-  params.get("contacts") === "on" && accounts.length > 0
+  ["on", "needs", "both"].includes(params.get("contacts") ?? "") && accounts.length > 0
     ? {
         account_id: accounts[0].account.id,
         url: "https://dav.example.org/",
@@ -870,16 +927,32 @@ let contactsSource: {
           { url: DEMO_BOOKS[0].url, name: "Contacts", used: true, count: 3 },
           { url: DEMO_BOOKS[1].url, name: "Users", used: false, count: 0 },
         ],
-        last_sync_at: Date.now() - 4 * 60_000,
-        needs_password: false,
+        last_sync_at: Date.now() - (params.get("contacts") === "needs" ? 26 * 3_600_000 : 4 * 60_000),
+        needs_password: params.get("contacts") === "needs",
         syncing: false,
       }
     : null;
 
-// A .vcf file imported, with ?contacts=file; one more each time one is imported.
+/**
+ * Who is in the preview's address book, once there is one (a server or a
+ * file): the people the account wrote to. Others are strangers: grey in the
+ * list, their address after their name.
+ */
+function knownContacts(): Set<string> {
+  const known = new Set<string>();
+  if (!contactsSource && contactsImported.length === 0) return known;
+  for (const message of messages) {
+    const owner = accountOfMailbox(message.mailboxId);
+    if (owner?.mailboxes.find((m) => m.id === message.mailboxId)?.role !== "sent") continue;
+    for (const person of [...message.to, ...message.cc]) if (person.address) known.add(person.address.toLowerCase());
+  }
+  return known;
+}
+
+// A .vcf file imported, with ?contacts=file or "both"; one more each time one is imported.
 let contactsImported: { account_id: string; url: string; name: string; count: number; imported_at: number }[] =
-  params.get("contacts") === "file" && accounts.length > 0
-    ? [{ account_id: accounts[0].account.id, url: "file:contacts.vcf", name: "contacts.vcf", count: 214, imported_at: Date.now() - 3 * 86_400_000 }]
+  ["file", "both"].includes(params.get("contacts") ?? "") && accounts.length > 0
+    ? [{ account_id: accounts[0].account.id, url: "file:Outlook.vcf", name: "Outlook.vcf", count: 38, imported_at: Date.now() - 3 * 86_400_000 }]
     : [];
 
 let detailedLogs = false;
@@ -1164,7 +1237,11 @@ function handle(cmd: string, args: Args): unknown {
         })
         .sort((a, b) => b.wrote - a.wrote || b.got - a.got)
         .slice(0, Math.min(Number(args.limit ?? 8), 50))
-        .map(({ person }) => person);
+        .map(({ person }) => {
+          const contact = knownContacts().has(person.address?.toLowerCase() ?? "");
+          const book = contactsSource ? "Contacts" : contactsImported[0]?.name;
+          return contact ? { ...person, contact: true, book, organization: "Garden Club" } : person;
+        });
       return { people };
     }
     // A message's own window: a tab here, with the composer alone.
@@ -2196,6 +2273,35 @@ function handle(cmd: string, args: Args): unknown {
     case "draft_use_template":
       // The preview's templates keep no files.
       return drafts.find((d) => d.id === args.draftId);
+    case "rule_list":
+      return { rules: rulesNow().filter((r) => !args.accountId || r.account_id === args.accountId) };
+    case "rule_save": {
+      const given = args.rule as Omit<Rule, "id" | "position" | "updated_at"> & { id?: number };
+      if (!given.name.trim()) throw new Error("give the rule a name");
+      const all = rulesNow();
+      const index = all.findIndex((r) => r.id === given.id);
+      const saved: Rule = {
+        ...given,
+        id: given.id ?? nextId++,
+        position: index === -1 ? all.length : all[index].position,
+        updated_at: Date.now(),
+      };
+      if (index === -1) all.push(saved);
+      else all[index] = saved;
+      return saved;
+    }
+    case "rule_reorder": {
+      const order = args.ids as number[];
+      rulesNow().sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      rulesNow().forEach((r, position) => (r.position = position));
+      return { reordered: true };
+    }
+    case "rule_remove":
+      rules = rulesNow().filter((r) => r.id !== args.id);
+      return { removed: true };
+    case "rule_run":
+      // The preview sorts nothing: its inbox is the tour's.
+      return { matched: 0, moved: 0, undo: null };
     case "template_list":
       return { templates: [...templates].sort((a, b) => a.name.localeCompare(b.name)) };
     case "template_save": {
@@ -2261,6 +2367,7 @@ function handle(cmd: string, args: Args): unknown {
     }
     case "contacts_discover":
       if (args.password === "wrong") throw new Error("the contacts server refused the user name or password");
+      if (String(args.url ?? "").includes("nowhere")) throw new Error("no contacts server was found for this account: enter its address");
       return { url: String(args.url ?? "") || "https://dav.example.org/", books: DEMO_BOOKS };
     case "contacts_connect": {
       if (args.password === "wrong") throw new Error("the contacts server refused the user name or password");
@@ -2276,6 +2383,13 @@ function handle(cmd: string, args: Args): unknown {
         needs_password: false,
         syncing: false,
       };
+      changed();
+      return contactsSource;
+    }
+    case "contacts_refresh_books": {
+      if (!contactsSource) throw new Error("this account has no contacts server");
+      const shared = "https://dav.example.org/ab/me/shared/";
+      if (!contactsSource.books.some((b) => b.url === shared)) contactsSource.books.push({ url: shared, name: "Shared", used: false, count: 0 });
       changed();
       return contactsSource;
     }
@@ -2297,10 +2411,12 @@ function handle(cmd: string, args: Args): unknown {
       if (contactsSource) contactsSource.last_sync_at = Date.now();
       changed();
       return null;
+    case "contact_save":
+      return "C:\\Users\\sam\\Downloads\\contact.vcf";
     case "contacts_lookup": {
       const address = String(args.address).trim().toLowerCase();
       const book = contactsSource ? "Contacts" : contactsImported[0]?.name;
-      const person = book
+      const person = book && knownContacts().has(address)
         ? messages.map((m) => m.from).find((from) => from.address?.toLowerCase() === address)
         : undefined;
       return {
@@ -2314,6 +2430,7 @@ function handle(cmd: string, args: Args): unknown {
                 title: "Treasurer",
                 emails: [{ value: address, label: "work" }],
                 phones: [{ value: "+41 22 000 00 00", label: "cell" }],
+                addresses: [{ value: "Rue du Jardin 3, 1201 Genève", label: "home" }],
                 categories: [],
                 has_photo: false,
               },
@@ -2321,8 +2438,10 @@ function handle(cmd: string, args: Args): unknown {
           : [],
       };
     }
-    case "contacts_photos":
-      return { photos: [] };
+    case "contacts_photos": {
+      const known = knownContacts();
+      return { photos: [], known: (args.addresses as string[]).map((one) => one.trim().toLowerCase()).filter((one) => known.has(one)) };
+    }
   }
   throw new Error(`The preview does not know "${cmd}".`);
 }
