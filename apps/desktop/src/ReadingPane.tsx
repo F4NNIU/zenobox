@@ -457,7 +457,17 @@ export function ThreadMessage({
   const frame = useRef<HTMLIFrameElement>(null);
   const [frameHeight, setFrameHeight] = useState<number | null>(null);
   const [linkGoes, setLinkGoes] = useState<string | null>(null);
+  // This sender's (or its domain's) images load: the person said so once, for all their mail.
+  const [fromSender, setFromSender] = useState<boolean | null>(null);
+  const frameSrc = messageHtmlUrl(entry.message.id, allowRemote || fromSender === true, dark);
+  // A new page to load means a blank frame again. Hide it until that page says it
+  // is there: WebKit paints an empty frame white while the mail answer is in flight.
+  const [shownKey, setShownKey] = useState<string | null>(null);
+  const frameShown = shownKey === frameSrc;
   useEffect(() => setLinkGoes(null), [entry.message.id]);
+  // A folded card, or one switched to plain text, mounts a new frame later: it
+  // starts blank again and must prove itself before it is shown.
+  useEffect(() => setShownKey(null), [expanded, showText]);
   useEffect(() => {
     const heard = (event: MessageEvent) => {
       if (!frame.current || event.source !== frame.current.contentWindow) return;
@@ -465,6 +475,7 @@ export function ThreadMessage({
       const height = data?.regardsMailHeight;
       if (typeof height === "number" && Number.isFinite(height)) {
         setFrameHeight(Math.min(Math.max(Math.ceil(height), 40), MAX_FRAME_HEIGHT));
+        setShownKey(frameSrc);
       }
       const key = data?.regardsMailKey as Record<string, unknown> | undefined;
       if (key && typeof key.key === "string") {
@@ -489,12 +500,10 @@ export function ThreadMessage({
     };
     window.addEventListener("message", heard);
     return () => window.removeEventListener("message", heard);
-  }, []);
+  }, [frameSrc]);
   const { message } = entry;
   const ready = load.state === "ready" ? load.detail : null;
   const when = fullDate(message.sent_at ?? message.received_at);
-  // This sender's (or its domain's) images load: the person said so once, for all their mail.
-  const [fromSender, setFromSender] = useState<boolean | null>(null);
   const trusted = fromSender ?? ready?.images_from_sender === true;
   const [imagesError, setImagesError] = useState<string | null>(null);
   const address = message.from?.address ?? null;
@@ -714,15 +723,18 @@ export function ThreadMessage({
               // where links go (its page's CSP allows no other); no same-origin access, no
               // forms, popups or navigation.
               <iframe
-                // Loaded again when the sender's images are allowed or blocked, or the theme changes.
-                key={`${fromSender}:${dark}`}
+                // A new page (theme, image permission, another message) is a new blank frame.
+                key={frameSrc}
                 ref={frame}
-                className={dark ? "html-body dark" : "html-body"}
-                style={frameHeight === null ? undefined : { height: frameHeight }}
+                className={`html-body${dark ? " dark" : ""}${frameShown ? " shown" : ""}`}
+                style={frameHeight === null || !frameShown ? undefined : { height: frameHeight }}
                 sandbox="allow-scripts"
                 referrerPolicy="no-referrer"
                 title={t("Message content")}
-                src={messageHtmlUrl(message.id, allowRemote || fromSender === true, dark)}
+                src={frameSrc}
+                // The page's own script reports its height; load is the fallback when
+                // it could not run (no nonce).
+                onLoad={() => setShownKey(frameSrc)}
                 onMouseLeave={() => setLinkGoes(null)}
               />
             ) : (
