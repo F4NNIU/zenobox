@@ -514,6 +514,71 @@ pub(crate) const TOOLS: &[Tool] = &[
         read_only: false,
     },
     Tool {
+        name: "signatures",
+        description: "The person's own addresses in the accounts open to you, each with the signature it \
+                      starts new mail, replies and forwards with (`signature_id`, none: no signature), \
+                      and those signatures: name, text and HTML. Drafts get it by themselves: never type a \
+                      signature into a draft.",
+        access: Access::Read,
+        method: "signature.list",
+        params: &[],
+        links: Links::None,
+        read_only: true,
+    },
+    Tool {
+        name: "suggest_signature",
+        description: "Suggest a signature, when the person asks you to: `save` a new one (no `signature_id`) \
+                      or a change to one of `signatures`, `remove` one, or `default` to say which one \
+                      addresses start with (none for no signature). Give `text` with `html`. The HTML \
+                      can be laid out like a card: a `<table border=\"0\">` (a logo beside the text) whose \
+                      cells keep width, vertical-align, text-align, padding, lines such as \
+                      `border-left: 2px solid #1d7a61` and background-color; links keep colour and \
+                      `text-decoration: none`; spans keep #rrggbb colours, font-size 10 to 32px, \
+                      letter-spacing, `text-transform: uppercase` and Arial, Georgia or Courier New. A logo \
+                      or icon goes inside as a `data:` URI (PNG, JPEG, GIF or WebP, about 190 KB at most \
+                      each) with width and height, round with `border-radius: 50%`: a picture from the \
+                      web is removed, never fetched. Other styles are dropped. It always waits for the \
+                      person, who may edit it (`held`).",
+        access: Access::Triage,
+        method: "signature.suggest",
+        params: &[
+            first(
+                "action",
+                Kind::OneOf(&["save", "remove", "default"]),
+                "What it does: save (new or changed), remove, or default (which one addresses use).",
+            ),
+            param(
+                "signature_id",
+                Kind::Integer,
+                "The signature changed, deleted or used (from `signatures`); none for a new one.",
+            ),
+            param("name", Kind::Text, "Its name, as the person sees it in their list."),
+            param(
+                "text",
+                Kind::Text,
+                "Its plain text, line by line. Give it with `html` too.",
+            ),
+            param(
+                "html",
+                Kind::Text,
+                "Its HTML, when it has formatting, links, a layout or a logo (pictures as data: URIs).",
+            ),
+            param(
+                "default_for",
+                Kind::People,
+                "The person's own addresses that start with it from then on.",
+            ),
+            param(
+                "account_id",
+                Kind::Text,
+                "The account of those addresses, if one is in more than one; for a new signature \
+                 for no address yet, the account it is for.",
+            ),
+        ],
+        links: Links::None,
+        read_only: false,
+    },
+    Tool {
         name: "drafts",
         description: "The drafts, of one account or all open to agents.",
         access: Access::Triage,
@@ -744,6 +809,22 @@ pub(crate) fn request(tool: &Tool, args: &Map<String, Value>) -> Result<Value, S
             "account_id": text("account_id"),
             "text": text("text"),
         }),
+        "signatures" => Value::Null,
+        "suggest_signature" => {
+            let addresses: Vec<Value> = match people("default_for") {
+                Value::Array(people) => people.into_iter().map(|person| person["address"].clone()).collect(),
+                _ => Vec::new(),
+            };
+            json!({
+                "action": text("action"),
+                "id": number("signature_id"),
+                "name": text("name"),
+                "body": text("text"),
+                "html": text("html"),
+                "default_for": addresses,
+                "account_id": text("account_id"),
+            })
+        }
         "read" | "thread" | "forward" | "send_again" => json!({ "id": number("message_id") }),
         "view" => json!({
             "account_id": text("account_id"),
@@ -1171,6 +1252,8 @@ mod tests {
                 methods::NOTE_ADD => reads::<NoteAddParams>(name, request),
                 methods::NOTE_REMOVE => reads::<NoteRef>(name, request),
                 methods::VOICE_SUGGEST => reads::<VoiceSuggestParams>(name, request),
+                methods::SIGNATURE_LIST => assert_eq!(request, Value::Null),
+                methods::SIGNATURE_SUGGEST => reads::<SignatureSuggestParams>(name, request),
                 other => panic!("{name}: no check for {other}"),
             }
         }
@@ -1236,6 +1319,29 @@ mod tests {
             request(voice, &args(json!({ "address": "me@example.test" }))).is_err(),
             "needs the text"
         );
+        let signature = find("suggest_signature").unwrap();
+        assert_eq!(
+            request(
+                signature,
+                &args(json!({
+                    "action": "save",
+                    "name": "Lumen",
+                    "text": "Ada",
+                    "default_for": ["Ada <ada@example.test>", "hello@example.test"],
+                }))
+            )
+            .unwrap(),
+            json!({
+                "action": "save",
+                "id": null,
+                "name": "Lumen",
+                "body": "Ada",
+                "html": null,
+                "default_for": ["ada@example.test", "hello@example.test"],
+                "account_id": null,
+            })
+        );
+        assert!(request(signature, &Map::new()).is_err(), "says what it does");
     }
 
     #[test]

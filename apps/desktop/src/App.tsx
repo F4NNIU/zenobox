@@ -237,6 +237,8 @@ export function App() {
   const { check, recheck } = useService();
   const mail = useMail();
   const drafts = useDrafts();
+  // Drafts in the server's Drafts folder, written on another device: counted in the header too.
+  const [draftsElsewhere, setDraftsElsewhere] = useState(0);
   // A send that failed, or may not have gone: said here too, since the system's
   // notification stays quiet while this window is in front.
   const [unsent, setUnsent] = useState<OutboxEntry | null>(null);
@@ -314,6 +316,8 @@ export function App() {
   }, [settings, refreshUpdates]);
   // A hold a link asked to see, in Settings › Agents.
   const [focusHold, setFocusHold] = useState<number | null>(null);
+  // Settings › Signatures opened from the composer to write a new one.
+  const [newSignature, setNewSignature] = useState(false);
   const [sender, setSenderCard] = useState<SenderRequest | null>(null);
   const [screen, setScreen] = useState<Screening>("off");
   useEffect(() => {
@@ -1567,6 +1571,8 @@ export function App() {
       { label: t("Dark theme"), icon: "moon", onSelect: () => applyTheme("dark", true) },
       { label: t("Theme as the system"), icon: "sun", onSelect: () => applyTheme("system", true) },
       { label: t("Settings"), icon: "settings", keys: firstKey("settings"), onSelect: () => setSettings("accounts") },
+      { label: t("Signatures"), icon: "signature", onSelect: () => setSettings("signatures") },
+      { label: t("Templates"), icon: "text", onSelect: () => setSettings("templates") },
       { label: t("Keyboard shortcuts"), icon: "keyboard", keys: firstKey("help"), onSelect: () => setHelp(true) },
     );
     setMenu({
@@ -1729,8 +1735,10 @@ export function App() {
             onScreening={setScreen}
             confirm={confirm}
             focusHold={focusHold}
+            newSignature={newSignature}
             onClose={() => {
               setSettings(null);
+              setNewSignature(false);
               setFocusHold(null);
             }}
           />
@@ -1778,7 +1786,7 @@ export function App() {
       : view.kind === "mailbox"
         ? `${viewAccount ? accountLabel(appPrefs, viewAccount.account) : ""}${accountInbox ? ` · ${smartOn ? t("By priority") : cardsOn ? t("By category") : t("By date")}` : ""}`
         : view.kind === "drafts"
-          ? tn(drafts.length, "1 draft", "{count} drafts")
+          ? tn(drafts.length + draftsElsewhere, "1 draft", "{count} drafts")
           : view.kind === "outbox"
             ? tn(outbox.length, "1 waiting", "{count} waiting")
             : view.kind === "activity"
@@ -2064,7 +2072,14 @@ export function App() {
             <Icon name="compose" size={17} />
           </button>
         </ListHeader>
-        <DraftsList drafts={drafts} open={composer?.id ?? null} onOpen={editDraft} onFailed={failed} onUndo={setUndo} />
+        <DraftsList
+          drafts={drafts}
+          open={composer?.id ?? null}
+          onOpen={editDraft}
+          onFailed={failed}
+          onUndo={setUndo}
+          onElsewhere={setDraftsElsewhere}
+        />
       </section>
     ) : view.kind === "activity" ? (
       <section className="list-pane" aria-label={t("Agent activity")}>
@@ -2298,6 +2313,9 @@ export function App() {
     onDrop: dropOn,
     folderMenu,
     onNewFolder: (accountId: string) => newFolder(accountId, null),
+    onCopyAddress: (address: string) => {
+      navigator.clipboard?.writeText(address).then(() => setSaid(t("Copied {address}", { address })), failed);
+    },
     saved: {
       searches: savedSearches,
       active: savedNow ? savedNow.id : null,
@@ -2367,6 +2385,10 @@ export function App() {
             pickReminder={pickReminder}
             pickTemplate={pickTemplate}
             onAddAccount={() => setAddingAccount(true)}
+            onSignatures={(create) => {
+              setNewSignature(create);
+              setSettings("signatures");
+            }}
             onPopOut={(subject) => {
               setComposer(null);
               openComposerWindow(composer.id, subject).catch(failed);
@@ -2554,8 +2576,10 @@ export function App() {
           onScreening={setScreen}
           confirm={confirm}
           focusHold={focusHold}
+          newSignature={newSignature}
           onClose={() => {
             setSettings(null);
+            setNewSignature(false);
             setFocusHold(null);
           }}
         />

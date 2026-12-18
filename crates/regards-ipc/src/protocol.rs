@@ -89,6 +89,18 @@ pub mod methods {
     /// Delete everything in Trash or Junk for good. It cannot be undone: the
     /// app confirms. `ui` only.
     pub const MAILBOX_EMPTY: &str = "mailbox.empty";
+    /// The folders an account files mail into (Sent, Drafts, Trash, Archive,
+    /// Junk), which folder each one is, and why the server would not make a
+    /// missing one ([`AccountRef`] → [`MailboxRolesResult`]). `ui` only.
+    pub const MAILBOX_ROLES: &str = "mailbox.roles";
+    /// Choose the folder for one of them, or leave it to the server's marks
+    /// and names again ([`MailboxSetRoleParams`] → [`MailboxRolesResult`]).
+    /// `ui` only.
+    pub const MAILBOX_SET_ROLE: &str = "mailbox.set_role";
+    /// Ask the server now to make the missing folder for one of them, for
+    /// example after it refused ([`MailboxRoleParams`] → [`MailboxRolesResult`]).
+    /// `ui` only.
+    pub const MAILBOX_MAKE_ROLE: &str = "mailbox.make_role";
     /// A page of a mailbox's messages, newest first. `ui` only for now.
     pub const MESSAGE_LIST: &str = "message.list";
     /// One message with its body, downloading it if needed. `ui` only for now.
@@ -249,12 +261,18 @@ pub mod methods {
     /// Take a declaration back. `ui` only.
     pub const ROUTE_REMOVE: &str = "route.remove";
     /// Signatures (ADR-0021): a list for every account, each identity using
-    /// one as its default. `ui` only, like the two below.
+    /// one as its default. Agents: Read, and they see only the signatures
+    /// the addresses of accounts open to them use, with those addresses.
     pub const SIGNATURE_LIST: &str = "signature.list";
-    /// Add a signature (without `id`) or change one.
+    /// Add a signature (without `id`) or change one. `ui` only.
     pub const SIGNATURE_SAVE: &str = "signature.save";
-    /// Delete a signature; the identities that used it have none from then on.
+    /// Delete a signature; the identities that used it have none from then
+    /// on. `ui` only.
     pub const SIGNATURE_REMOVE: &str = "signature.remove";
+    /// An agent suggests a signature, a change to one or its deletion, or
+    /// which signature addresses start with; it always waits for the person
+    /// (a `signature` hold), who may edit it. Agents: Triage.
+    pub const SIGNATURE_SUGGEST: &str = "signature.suggest";
     /// Set an identity's voice and whether agents get it (ADR-0020). `ui` only:
     /// agents can only suggest one.
     pub const IDENTITY_SET_VOICE: &str = "identity.set_voice";
@@ -964,6 +982,10 @@ pub struct HoldApproveParams {
     /// saved is what they approved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// For a suggested signature: its name, text and addresses as the person
+    /// edited them (its action and `id` stay the agent's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature: Option<SignatureSuggestParams>,
 }
 
 /// What an agent asked that waits (or waited) for the person.
@@ -1113,6 +1135,8 @@ pub enum HoldReason {
     Voice,
     /// A note with a link, an address or bank details in it (ADR-0020).
     Note,
+    /// A suggested signature, or a change to the signatures (ADR-0021).
+    Signature,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1278,6 +1302,51 @@ pub struct SyncState {
     /// it waits for new mail again: new mail arrives only on a sync meanwhile.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub push_error: Option<String>,
+}
+
+/// Parameters of [`methods::MAILBOX_SET_ROLE`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MailboxSetRoleParams {
+    pub account_id: String,
+    /// Sent, Drafts, Trash, Archive or Junk.
+    pub role: Role,
+    /// The folder chosen for it; `None`: the one the server marks or names so.
+    #[serde(default)]
+    pub mailbox_id: Option<i64>,
+}
+
+/// Parameters of [`methods::MAILBOX_MAKE_ROLE`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MailboxRoleParams {
+    pub account_id: String,
+    /// Sent, Drafts, Trash, Archive or Junk.
+    pub role: Role,
+}
+
+/// Result of [`methods::MAILBOX_ROLES`], [`methods::MAILBOX_SET_ROLE`] and
+/// [`methods::MAILBOX_MAKE_ROLE`]: Sent, Drafts, Trash, Archive and Junk, in that order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MailboxRolesResult {
+    pub roles: Vec<MailboxRoleView>,
+}
+
+/// One of the folders an account files mail into.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MailboxRoleView {
+    pub role: Role,
+    /// The folder Regards files that mail in (for Archive on Gmail, All
+    /// Mail); `None`: the account has none.
+    pub mailbox_id: Option<i64>,
+    /// The person chose that folder; `false`: the server marks or names it
+    /// so, or Regards made it.
+    pub chosen: bool,
+    /// The folder Regards files it in when the person chose none: the one
+    /// the server marks or names so. `None`: there is none.
+    #[serde(default)]
+    pub automatic: Option<i64>,
+    /// Why the server would not make the missing folder, in its words, when
+    /// it refused since the daemon started.
+    pub refusal: Option<String>,
 }
 
 /// A mailbox as clients see it.
@@ -2241,6 +2310,56 @@ pub struct SignatureView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SignatureListResult {
     pub signatures: Vec<SignatureView>,
+    /// For an agent: each address of the accounts open to it, with the
+    /// signature it starts with. The app reads identities instead.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub addresses: Vec<SignatureAddress>,
+}
+
+/// One of the person's addresses and the signature it starts with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignatureAddress {
+    pub account_id: String,
+    pub address: String,
+    /// None: it adds no signature.
+    pub signature_id: Option<i64>,
+}
+
+/// What a suggested signature does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SignatureAction {
+    /// Write a new signature (no `id`) or change one.
+    Save,
+    /// Delete signature `id`.
+    Remove,
+    /// Only which signature the addresses start with: `id`, or none.
+    Default,
+}
+
+/// Parameters of [`methods::SIGNATURE_SUGGEST`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignatureSuggestParams {
+    pub action: SignatureAction,
+    /// The signature changed, deleted or used; none for a new one, or (with
+    /// `default`) for no signature.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<i64>,
+    /// With `save`: its name and text, as [`SignatureSaveParams`] takes them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub html: Option<String>,
+    /// The person's own addresses that start new mail, replies and forwards
+    /// with it from then on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub default_for: Vec<String>,
+    /// The account of those addresses, when one is in more than one; for a
+    /// new signature given to no address, the account it is suggested in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
 }
 
 /// Parameters of [`methods::SIGNATURE_SAVE`].

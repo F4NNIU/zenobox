@@ -1,0 +1,82 @@
+# Keeps dependencies close to their latest release, two weeks behind.
+#
+# A fix often ships weeks before its advisory is published: Vite 8.3.7
+# came out on 9 November, the advisory it answers on 16 December
+# (GHSA-p4f5-76q4-ffq7, issue #445). Taking releases as they come, once
+# they are two weeks old (CONTRIBUTING.md §7), means such a fix is
+# already in when the advisory appears.
+#
+# Version updates only. Dependabot's security updates skip the cooldown,
+# so they stay off: an advisory is answered by hand, as §7 says.
+#
+# The cooldown covers the version Dependabot names, not always the rest of
+# the lock file: for the crates, Cargo can bring releases of the day along.
+# The "Dependency age" job (advisories.yml) checks every version; a young
+# one is stepped back on the pull request's branch before merging.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Zurich
+    cooldown:
+      default-days: 14
+    groups:
+      crates:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    # These crates follow other ones rather than their own releases; each is
+    # moved by hand when the ones it follows move.
+    ignore:
+      # Listed in regards-imap only to turn on the `alloc` feature imap-codec
+      # needs, in imap-codec's major release of nom (7): nom 8 would leave
+      # imap-codec's nom without it, and the build fails (#454).
+      - dependency-name: nom
+        update-types: ["version-update:semver-major"]
+      # Pinned in regards-cli to the release Tauri brings in, so the app
+      # carries a single copy (#453).
+      - dependency-name: windows-registry
+      # On the release tokio, mio, socket2, rustix and Tauri's crates use, so
+      # the app carries a single copy (#471). Its patch releases still come.
+      - dependency-name: windows-sys
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: npm
+    directory: /apps/desktop
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Zurich
+    cooldown:
+      default-days: 14
+    groups:
+      web-packages:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    # `tauri build` refuses a tauri crate and an @tauri-apps/api of two
+    # different minor releases: alone, either pull request fails every
+    # bundle. So a new minor release of Tauri's web packages is taken with
+    # the crate, in the crates pull request (`npm install @tauri-apps/api@^2.N
+    # @tauri-apps/cli@^2.N` there); their patch releases still come here.
+    ignore:
+      - dependency-name: "@tauri-apps/*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Europe/Zurich
+    cooldown:
+      default-days: 14
+    groups:
+      actions:
+        patterns: ["*"]
+    open-pull-requests-limit: 2
