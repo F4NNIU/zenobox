@@ -13,7 +13,7 @@ import type { Signature } from "../signatures";
 import type { Template } from "../templates";
 import type { Rule } from "../rules";
 import type { Invitation, InvitationAnswer } from "../invitations";
-import type { AccessRequest, AgentAccess, AgentActivity, Hold } from "../agents";
+import type { AccessRequest, AgentAccess, AgentActivity, Hold, SignatureSuggestion } from "../agents";
 import { type Explanation, type Policy, type Screening, SECTIONS, type Section } from "../smart";
 import { type FixtureAccount, type FixtureMessage, ME, PERSONAL, WORK, addedAccount, fixtureMessages } from "./fixtures";
 import { forwardSubject, replySubject } from "./subject";
@@ -120,6 +120,35 @@ if (params.get("sendfail") === "1" && accounts[0]) {
 if ((params.get("autocopy") === "bcc" || params.get("autocopy") === "cc") && accounts[0]) {
   (accounts[0].account as { auto_copy?: unknown }).auto_copy = { kind: params.get("autocopy"), address: "archive@example.org" };
 }
+// For each role a person chose a folder for (`account:role`), the folder the role had before: the
+// server's own, which takes it back when the choice is undone. And the roles a server would not make a folder for.
+const roleChosen = new Map<string, number | null>();
+const roleRefused = new Map<string, string>();
+const FILED = ["sent", "drafts", "trash", "archive", "junk"] as const;
+// `?drafts=refused`: the first account has no Drafts, and its server would not make one.
+if (params.get("drafts") === "refused" && accounts[0]) {
+  accounts[0].mailboxes = accounts[0].mailboxes.filter((m) => m.role !== "drafts");
+  roleRefused.set(`${accounts[0].account.id}:drafts`, "CREATE failed: Permission denied");
+}
+const folderRoleView = (accountId: string) => {
+  const owner = accounts.find((a) => a.account.id === accountId);
+  if (!owner) throw "no such account";
+  return {
+    roles: FILED.map((role) => {
+      const folder =
+        owner.mailboxes.find((m) => m.role === role) ?? (role === "archive" ? owner.mailboxes.find((m) => m.role === "all") : undefined);
+      const key = `${accountId}:${role}`;
+      const chosen = folder !== undefined && roleChosen.has(key);
+      return {
+        role,
+        mailbox_id: folder?.id ?? null,
+        chosen,
+        automatic: chosen ? (roleChosen.get(key) ?? null) : (folder?.id ?? null),
+        refusal: folder ? null : (roleRefused.get(`${accountId}:${role}`) ?? null),
+      };
+    }),
+  };
+};
 // The address a sign-in was started for, and with whom; `?signin=1` signs the first account out of Microsoft.
 let oauthEmail: string | null = null;
 let oauthProvider: "microsoft" | "google" = "microsoft";
@@ -477,6 +506,31 @@ function sampleHolds(): Hold[] {
     error: null,
   });
   const email = owner.account.email;
+  // `?holds=signatures`: what an agent may suggest about signatures, one card each.
+  if (params.get("holds") === "signatures") {
+    const suggests = (id: number, minutesAgo: number, description: string, suggestion: SignatureSuggestion): Hold => ({
+      ...hold(id, minutesAgo, "signature", "signature.suggest", description, null),
+      params: suggestion,
+    });
+    return [
+      suggests(11, 2, `New signature “Lumen Access”, the default for ${email}`, {
+        action: "save",
+        name: "Lumen Access",
+        body: "Sam Rivera\nCoordination · Lumen Access\nlumen-access.example · +41 21 555 08 40",
+        html: LUMEN_CARD,
+        default_for: [email],
+      }),
+      suggests(12, 9, "Change your signature “Studio”", {
+        action: "save",
+        id: 2,
+        name: "Studio",
+        body: "Sam Rivera\nStudio Kiln · Ceramics and glaze\nstudio.example · +41 21 555 01 99",
+        html: '<p><strong>Sam Rivera</strong><br><span style="color: #2e7d32">Studio Kiln</span> · Ceramics and glaze<br><a href="https://studio.example">studio.example</a> · +41 21 555 01 99</p>',
+      }),
+      suggests(13, 15, "Delete your signature “Studio”", { action: "remove", id: 2 }),
+      suggests(14, 22, `Use “Short” for ${email}`, { action: "default", id: 1, default_for: [email] }),
+    ];
+  }
   return [
     {
       ...hold(2, 1, "sending", "draft.send", "Send “Re: Garden plot schedule” to Lena Okafor", heldDraft),
@@ -727,7 +781,7 @@ const identities: Identity[] = accounts.flatMap((owner, index) => [
           name: `${owner.account.display_name} (work)`,
           email: "sam@studio.example",
           signature_id: 2,
-          signature: "Sam Rivera · Studio Kiln",
+          signature: "Sam Rivera\nStudio Kiln · Ceramics and glaze\nstudio.example · +41 21 555 01 23",
           voice: "",
           voice_on: false,
           is_default: false,
@@ -735,10 +789,43 @@ const identities: Identity[] = accounts.flatMap((owner, index) => [
       ]
     : []),
 ]);
+// Sample logos for laid-out signatures: a ring on a square, shown round.
+const LUMEN_LOGO = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAABSElEQVR42u3cy3HCQAwAUPWRDikpxaQXTrSRBhIOYP2WN6Mr6+V5PfbKkuP29S2eRCAABAgQIECAAAESgAABAgQIECBAAtAuoPvP48/4XKD/RJ7HRwC9RtPIFItoWphiHU0xUyylKWOK7TrZRnGATqpRtOuUDTUFKOnPdBlFvc7k8XOByqZeaRQbJ115uCKg+lvBLKCuh5SC46YDNe5jpgC1bylTJ5AIdEbKLbYvn+xpxKhT9/5vZwFddd5SB3nTKHqXz7Vbh9OALt+mHwWUke7ZAZSUUSuY0sVAlcuncREBArQOKDUzD8gl5hIDBMiDoq2Gzap0x2QgCTMpV0l7r328OBwD5NWz4gXlLwqolOCNL8FTxKkMWCG5VgTNLNqhTmqH0lCnJVNTr7ZwHxbwaQpAgAABAgRIAAIECBAgQIAACUCAAAEaE79fkpC5vVQ3YgAAAABJRU5ErkJggg==";
+const STUDIO_LOGO = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAABSElEQVR42u3cy3HCQAwAUDWS4mgjFYZGqCMNJBzA+i1vRlfWy/N67JUlx9f3TTyJQAAIECBAgAABAiQAAQIECBAgQIAEoF1AP4/7n/G5QP+JPI+PAHqNppEpFtG0MMU6mmKmWEpTxhTbdbKN4gCdVKNo1ykbagpQ0p/pMop6ncnj5wKVTb3SKDZOuvJwRUD1t4JZQF0PKQXHTQdq3MdMAWrfUqZOIBHojJRbbF8+2dOIUafu/d/OArrqvKUO8qZR9C6fa7cOpwFdvk0/Cigj3bMDKCmjVjCli4Eql0/jIgIEaB1QamYekEvMJQYIkAdFWw2bVemOyUASZlKukvZe+3hxOAbIq2fFC8pfFFApwRtfgqeIUxmwQnKtCJpZtEOd1A6loU5LpqZebeE+LODTFIAAAQIECJAABAgQIECAAAESgAABAjQmfgEAK6Cu8aKsKAAAAABJRU5ErkJggg==";
+/** A laid-out signature, as signature makers write them: a round logo, a line, the text beside it. */
+const STUDIO_CARD =
+  '<table border="0" cellpadding="0" cellspacing="0" style="border-collapse: collapse"><tbody><tr>' +
+  '<td style="vertical-align: middle; padding: 0 14px 0 0; border-right: 2px solid #1d7a61"><p><img src="data:image/png;base64,' + STUDIO_LOGO + '" alt="" width="64" height="64" style="border-radius: 50%; display: block"></p></td>' +
+  '<td style="vertical-align: middle; padding: 0 0 0 14px"><p><span style="font-size: 16px"><strong>Sam Rivera</strong></span></p>' +
+  '<p><span style="color: #616161; font-size: 11px; letter-spacing: 1px; text-transform: uppercase">Studio Kiln · Ceramics</span></p>' +
+  '<p><a href="https://studio.example" style="color: #1d7a61; text-decoration: none">studio.example</a> · +41 21 555 01 23</p></td>' +
+  "</tr></tbody></table>";
+const LUMEN_CARD =
+  '<table border="0" cellpadding="0" cellspacing="0" style="border-collapse: collapse"><tbody><tr>' +
+  '<td style="vertical-align: middle; padding: 0 14px 0 0; border-right: 2px solid #6a1b9a"><p><img src="data:image/png;base64,' + LUMEN_LOGO + '" alt="" width="64" height="64" style="border-radius: 50%; display: block"></p></td>' +
+  '<td style="vertical-align: middle; padding: 0 0 0 14px"><p><span style="font-size: 16px"><strong>Sam Rivera</strong></span></p>' +
+  '<p><span style="color: #616161; font-size: 11px; letter-spacing: 1px; text-transform: uppercase">Coordination · Lumen Access</span></p>' +
+  '<p><a href="https://lumen-access.example" style="color: #6a1b9a; text-decoration: none">lumen-access.example</a> · +41 21 555 08 40</p></td>' +
+  "</tr></tbody></table>";
+
 // Signatures (ADR-0021): the work alias uses "Studio".
 const signatures: Signature[] = [
   { id: 1, name: "Short", body: "Sam", updated_at: Date.now() },
-  { id: 2, name: "Studio", body: "Sam Rivera · Studio Kiln", updated_at: Date.now() },
+  {
+    id: 2,
+    name: "Studio",
+    body: "Sam Rivera\nStudio Kiln · Ceramics and glaze\nstudio.example · +41 21 555 01 23",
+    html: '<p><strong>Sam Rivera</strong><br><span style="color: #2e7d32">Studio Kiln</span> · Ceramics and glaze<br><a href="https://studio.example">studio.example</a> · +41 21 555 01 23</p>',
+    updated_at: Date.now(),
+  },
+  { id: 3, name: "En français", body: "Sam Rivera\nAtelier Kiln, Lausanne", updated_at: Date.now() },
+  {
+    id: 4,
+    name: "Studio card",
+    body: "Sam Rivera\nStudio Kiln · Ceramics\nstudio.example · +41 21 555 01 23",
+    html: STUDIO_CARD,
+    updated_at: Date.now(),
+  },
 ];
 
 // Addresses forgotten from suggestions (people.forget), lowercase.
@@ -1600,6 +1687,51 @@ function handle(cmd: string, args: Args): unknown {
       messages = messages.filter((m) => m.mailboxId !== folder.id);
       changed();
       return { deleted };
+    }
+    case "mailbox_roles":
+      return folderRoleView(String(args.accountId));
+    case "mailbox_set_role": {
+      const accountId = String(args.accountId);
+      const owner = accounts.find((a) => a.account.id === accountId);
+      const role = args.role as (typeof FILED)[number];
+      if (!owner) throw "no such account";
+      if (!FILED.includes(role)) throw `only Sent, Drafts, Trash, Archive and Junk can be chosen`;
+      const key = `${accountId}:${role}`;
+      if (args.mailboxId == null) {
+        // Back to the server's own folder.
+        if (roleChosen.has(key)) {
+          const own = owner.mailboxes.find((m) => m.id === roleChosen.get(key));
+          for (const m of owner.mailboxes) if (m.role === role) m.role = null;
+          if (own && !own.role) own.role = role;
+          roleChosen.delete(key);
+        }
+      } else {
+        const folder = owner.mailboxes.find((m) => m.id === args.mailboxId);
+        if (!folder) throw "that folder is not in this account";
+        if (!folder.selectable) throw "that folder holds no mail";
+        if (folder.role && folder.role !== role) throw `that folder is the account's ${folder.role} already`;
+        if (!roleChosen.has(key)) roleChosen.set(key, owner.mailboxes.find((m) => m.role === role)?.id ?? null);
+        for (const m of owner.mailboxes) if (m.role === role) m.role = null;
+        folder.role = role;
+        roleRefused.delete(key);
+      }
+      changed();
+      return folderRoleView(accountId);
+    }
+    case "mailbox_make_role": {
+      const accountId = String(args.accountId);
+      const owner = accounts.find((a) => a.account.id === accountId);
+      const role = args.role as (typeof FILED)[number];
+      if (!owner) throw "no such account";
+      if (!FILED.includes(role)) throw `only Sent, Drafts, Trash, Archive and Junk are made`;
+      if (!owner.mailboxes.some((m) => m.role === role)) {
+        const name = { sent: "Sent", drafts: "Drafts", trash: "Trash", archive: "Archive", junk: "Junk" }[role];
+        const made = { id: nextId++, name, delimiter: "/", role, selectable: true, unread: 0 };
+        owner.mailboxes.push(made as (typeof owner.mailboxes)[number]);
+        roleRefused.delete(`${accountId}:${role}`);
+        changed();
+      }
+      return new Promise((resolve) => window.setTimeout(() => resolve(folderRoleView(accountId)), 700));
     }
     case "mailbox_list": {
       const owner = accounts.find((a) => a.account.id === args.accountId);

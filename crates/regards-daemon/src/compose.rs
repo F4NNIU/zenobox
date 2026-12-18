@@ -85,25 +85,33 @@ struct FromSelection {
 
 /// Who a reply or forward of a message in `account`'s mail goes out from.
 ///
-/// The address it was written to picks: one of the account's own
-/// identities, or, across accounts, a pair the person declared
-/// ([`routes`]), the only thing that switches the draft by itself. First
-/// what the sender wrote (`To`, then `Cc`): the first of the person's
-/// addresses there, so mail written to two of them is answered from the
-/// one the sender put first. Only then the delivery headers, where a
-/// declared pair comes before the account's own address: the mailbox's
-/// address is on all it receives, so mail forwarded into it is answered
-/// from the address it was forwarded from.
+/// Mail the person wrote from one of their own addresses — this account's,
+/// or a pair they declared ([`routes`]) — to somebody else is a follow-up
+/// to what they sent. It often arrives here as an Always copy; `From` says
+/// who wrote it, so that identity is picked first, whatever the delivery
+/// header says about where the copy landed. A note written only to the
+/// person's own addresses is still mail they received and keeps the order
+/// below.
 ///
-/// Only the person's app takes a declared pair (`by_person`): whoever sent
-/// the mail wrote those headers, so an address of an account they did not
-/// declare is offered to the composer instead, and the draft stays in the
-/// account that holds the mail. Agents never go across, and are not
-/// offered anything (ADR-0012).
+/// Otherwise the address it was written to picks: one of the account's own
+/// identities, or, across accounts, a declared pair, the only thing that
+/// switches the draft by itself. First what the sender wrote (`To`, then
+/// `Cc`): the first of the person's addresses there, so mail written to two
+/// of them is answered from the one the sender put first. Only then the
+/// delivery headers, where a declared pair comes before the account's own
+/// address: the mailbox's address is on all it receives, so mail forwarded
+/// into it is answered from the address it was forwarded from.
 ///
-/// Failing those, mail the person wrote themselves picks the identity
-/// that wrote it, so a follow-up from `Sent`, addressed to others only,
-/// stays the identity it went from.
+/// Only the person's app takes a declared pair or follows `From` back
+/// (`by_person`): whoever sent the mail wrote those headers, so an address
+/// of an account they did not declare is offered to the composer instead,
+/// and the draft stays in the account that holds the mail. Agents never go
+/// across and never follow `From`, and are not offered anything (ADR-0012).
+///
+/// The mailbox's own address in the delivery headers picks its identity
+/// but says nothing about who the mail was for: Gmail, for one, puts it on
+/// everything it receives. So the composer is still offered another
+/// account's identity written to, as when nothing matched at all.
 fn from_selection(
     conn: &rusqlite::Connection,
     account: &accounts::Account,
@@ -121,6 +129,53 @@ fn from_selection(
         identity: route.identity,
         offer: None,
     };
+    // Another account's identity at one of the mail's addresses: offered to
+    // the person, never taken on its own.
+    let offered = |identity: Identity| -> Result<FromSelection, StoreError> {
+        let mut offer = None;
+        if by_person {
+            for address in written_to.all().chain(written_by) {
+                if let Some(found) = identities::for_address_any_account(conn, &[address])?
+                    && found.account_id != account.id
+                {
+                    offer = Some(found);
+                    break;
+                }
+            }
+        }
+        Ok(FromSelection {
+            offer,
+            ..here(identity)
+        })
+    };
+    // Mail the person wrote themselves to somebody else, copied back into
+    // their mailbox by an Always copy: `From` is the address they wrote from
+    // (this account's, or a pair they declared) and at least one recipient
+    // is not theirs. Follow it up from `From`, before the delivery headers,
+    // which only say where the copy arrived. A note to themselves is not
+    // this: all its recipients are theirs, so it stays ordinary received
+    // mail. Only the person's app does this; agents never follow `From`.
+    if by_person && let Some(from) = written_by {
+        let mine = |address: &str| -> Result<bool, StoreError> {
+            Ok(identities::for_addresses(conn, &account.id, &[address])?.is_some()
+                || routes::for_addresses(conn, &account.id, &[address])?.is_some())
+        };
+        let someone_else = written_to
+            .sender
+            .iter()
+            .map(|address| mine(address))
+            .collect::<Result<Vec<_>, _>>()?
+            .iter()
+            .any(|is_mine| !is_mine);
+        if mine(from)? && someone_else {
+            if let Some(found) = identities::for_addresses(conn, &account.id, &[from])? {
+                return Ok(here(found));
+            }
+            if let Some(found) = routes::for_addresses(conn, &account.id, &[from])? {
+                return Ok(routed(found));
+            }
+        }
+    }
     // What the sender wrote: the first of the person's addresses.
     for address in &written_to.sender {
         if let Some(found) = identities::for_addresses(conn, &account.id, &[address.as_str()])? {
@@ -137,7 +192,7 @@ fn from_selection(
         return Ok(routed(found));
     }
     if let Some(found) = identities::for_addresses(conn, &account.id, &delivered)? {
-        return Ok(here(found));
+        return offered(found);
     }
     // Mail the person wrote themselves.
     if let Some(address) = written_by
@@ -145,25 +200,29 @@ fn from_selection(
     {
         return Ok(here(found));
     }
-    // Another account's identity at one of those addresses: offered to the
-    // person, never taken on its own.
-    if by_person {
-        let mut offered = None;
-        for address in written_to.all().chain(written_by) {
-            if let Some(found) = identities::for_address_any_account(conn, &[address])? {
-                offered = Some(found);
-                break;
-            }
-        }
-        if let Some(offered) = offered {
-            return Ok(FromSelection {
-                account_id: account.id.clone(),
-                identity: identity_of(conn, account, None)?,
-                offer: Some(offered),
-            });
-        }
+    offered(identity_of(conn, account, None)?)
+}
+
+/// The addresses a reply to mail in `account` never goes to: the account's
+/// own; the one the reply goes out from, when it is another account's; and
+/// the one offered, the person's too, whether they take it or not.
+fn not_answered(
+    conn: &rusqlite::Connection,
+    account: &accounts::Account,
+    found: &FromSelection,
+) -> Result<Vec<String>, StoreError> {
+    let mut mine: Vec<String> = identities::list(conn, &account.id)?
+        .into_iter()
+        .map(|who| who.email)
+        .collect();
+    mine.push(account.email.clone());
+    if found.account_id != account.id {
+        mine.push(found.identity.email.clone());
     }
-    Ok(here(identity_of(conn, account, None)?))
+    if let Some(offer) = &found.offer {
+        mine.push(offer.email.clone());
+    }
+    Ok(mine)
 }
 
 /// A reply, addressed (Reply-To, sender, everyone for reply all) and quoted.
@@ -195,16 +254,7 @@ pub(crate) async fn reply_with(
                 return Ok(None);
             };
             let found = from_selection(conn, &account, &written_to, written_by.as_deref(), by_person)?;
-            // None of the account's own addresses is answered; nor the one
-            // the reply goes out from, when it is another account's.
-            let mut mine: Vec<String> = identities::list(conn, &account.id)?
-                .into_iter()
-                .map(|who| who.email)
-                .collect();
-            mine.push(account.email.clone());
-            if found.account_id != account.id {
-                mine.push(found.identity.email.clone());
-            }
+            let mine = not_answered(conn, &account, &found)?;
             Ok(Some((found.account_id, found.identity, mine, found.offer)))
         })
         .await
@@ -1888,5 +1938,257 @@ mod tests {
             "the same for Cc, whatever its case"
         );
         // Bcc is not part of the switch at all, so it stays as it was.
+    }
+
+    #[tokio::test]
+    async fn the_mailbox_s_own_delivery_address_still_lets_the_offer_through() {
+        let (_temp, store, inbox, forwarded) = forwarded_accounts().await;
+
+        // Written to the other account's address and delivered here, where
+        // the receiving server names the mailbox's own address, as Gmail does
+        // on everything: the draft stays, the other address is offered.
+        let found = pick(&store, &inbox, &["me@qq.test"], &["ada@example.test"], None, true).await;
+        assert_eq!(found.account_id, inbox);
+        assert_eq!(found.identity.email, "ada@example.test");
+        let offer = found.offer.expect("the switch is offered");
+        assert_eq!(offer.email, "me@qq.test");
+        assert_eq!(offer.account_id, forwarded);
+
+        // A copy of mail written from that address: offered as well.
+        let found = pick(
+            &store,
+            &inbox,
+            &["client@example.test"],
+            &["ada@example.test"],
+            Some("me@qq.test"),
+            true,
+        )
+        .await;
+        assert_eq!(found.account_id, inbox);
+        assert_eq!(found.offer.expect("offered").email, "me@qq.test");
+
+        // Nothing of another account's: nothing offered, the mailbox's own
+        // address least of all.
+        let found = pick(
+            &store,
+            &inbox,
+            &["client@example.test"],
+            &["ada@example.test"],
+            Some("client@example.test"),
+            true,
+        )
+        .await;
+        assert_eq!(found.identity.email, "ada@example.test");
+        assert_eq!(found.offer, None);
+
+        // An agent is offered nothing.
+        let found = pick(&store, &inbox, &["me@qq.test"], &["ada@example.test"], None, false).await;
+        assert_eq!(found.offer, None);
+    }
+
+    /// Who a reply all to mail in `holding`'s mailbox goes to, To and Cc:
+    /// mail from `from` to `to`, delivered at `delivered`.
+    async fn reply_all(
+        store: &Store,
+        holding: &str,
+        from: &str,
+        to: &[&str],
+        delivered: &[&str],
+    ) -> (Vec<String>, Vec<String>) {
+        let who = |address: &str| Person {
+            name: None,
+            address: Some(address.to_owned()),
+        };
+        let from = who(from);
+        let to: Vec<Person> = to.iter().map(|address| who(address)).collect();
+        let written_to = WrittenTo {
+            sender: to.iter().filter_map(|person| person.address.clone()).collect(),
+            delivered: delivered.iter().map(|address| address.to_string()).collect(),
+        };
+        let holding = holding.to_owned();
+        let (to, cc) = store
+            .read(move |conn| {
+                let account = accounts::get(conn, &holding)?.expect("the account");
+                let found = from_selection(conn, &account, &written_to, from.address.as_deref(), true)?;
+                let mine = not_answered(conn, &account, &found)?;
+                let me: Vec<&str> = mine.iter().map(String::as_str).collect();
+                Ok(compose::reply_recipients(Some(&from), &[], &to, &[], &me, true))
+            })
+            .await
+            .unwrap();
+        let addresses = |people: Vec<Person>| people.into_iter().filter_map(|p| p.address).collect::<Vec<_>>();
+        (addresses(to), addresses(cc))
+    }
+
+    #[tokio::test]
+    async fn a_reply_never_goes_to_the_address_offered() {
+        let (_temp, store, inbox, _forwarded) = forwarded_accounts().await;
+
+        // Written by someone to the other account's address and a colleague:
+        // the reply all goes to them, not to the person's other address.
+        let (to, cc) = reply_all(
+            &store,
+            &inbox,
+            "client@example.test",
+            &["me@qq.test", "colleague@example.test"],
+            &["ada@example.test"],
+        )
+        .await;
+        assert_eq!(to, ["client@example.test"]);
+        assert_eq!(cc, ["colleague@example.test"]);
+
+        // A copy of the person's own mail from that address (an Always copy
+        // Bcc, forwarded here): the follow-up goes to whom it was written to,
+        // not back to the person.
+        let (to, cc) = reply_all(
+            &store,
+            &inbox,
+            "me@qq.test",
+            &["client@example.test"],
+            &["ada@example.test"],
+        )
+        .await;
+        assert_eq!(to, ["client@example.test"]);
+        assert!(cc.is_empty(), "{cc:?}");
+    }
+
+    #[tokio::test]
+    async fn a_copy_of_mail_i_sent_from_a_declared_pair_follows_from() {
+        let (_temp, store, inbox, forwarded) = forwarded_accounts().await;
+        declare_route(&store, &inbox, &forwarded, "me@qq.test").await;
+
+        // An Always copy of mail the person sent from QQ, auto-forwarded
+        // into Gmail: written from their declared identity to a colleague,
+        // delivered at the mailbox's own address. `From` picks the pair
+        // before that delivery header.
+        let found = pick(
+            &store,
+            &inbox,
+            &["client@example.test"],
+            &["ada@example.test"],
+            Some("ME@QQ.test"),
+            true,
+        )
+        .await;
+        assert_eq!(found.account_id, forwarded, "the draft goes under QQ");
+        assert_eq!(found.identity.email, "me@qq.test");
+        assert_eq!(found.offer, None, "declared: nothing to offer");
+
+        // An agent never follows `From` and stays with the mail.
+        let found = pick(
+            &store,
+            &inbox,
+            &["client@example.test"],
+            &["ada@example.test"],
+            Some("me@qq.test"),
+            false,
+        )
+        .await;
+        assert_eq!(found.account_id, inbox);
+        assert_eq!(found.identity.email, "ada@example.test");
+        assert_eq!(found.offer, None);
+    }
+
+    #[tokio::test]
+    async fn a_copy_with_my_own_address_in_cc_still_follows_from() {
+        let (_temp, store, inbox, forwarded) = forwarded_accounts().await;
+        declare_route(&store, &inbox, &forwarded, "me@qq.test").await;
+
+        // To a colleague, Cc my own Gmail address, delivered there too: one
+        // recipient is somebody else's, so `From` still wins over both the
+        // mailbox's own address in Cc and the delivery header.
+        let found = pick(
+            &store,
+            &inbox,
+            &["client@example.test", "ada@example.test"],
+            &["ada@example.test"],
+            Some("me@qq.test"),
+            true,
+        )
+        .await;
+        assert_eq!(found.account_id, forwarded);
+        assert_eq!(found.identity.email, "me@qq.test");
+    }
+
+    #[tokio::test]
+    async fn a_copy_from_an_alias_of_this_account_follows_the_alias() {
+        let (_temp, store, inbox, _forwarded) = forwarded_accounts().await;
+        let alias = "ada+alias@example.test";
+        store
+            .write({
+                let inbox = inbox.clone();
+                let alias = alias.to_owned();
+                move |tx| {
+                    identities::add(
+                        tx,
+                        &inbox,
+                        &identities::Fields {
+                            name: "Ada (alias)".into(),
+                            email: alias,
+                            signature_id: None,
+                        },
+                        now_ms(),
+                    )?;
+                    Ok(())
+                }
+            })
+            .await
+            .unwrap();
+
+        // A copy sent from an alias of this account, delivered at its main
+        // address: `From` is one of the account's own identities, so it wins
+        // over the delivery header without any declared pair.
+        let found = pick(
+            &store,
+            &inbox,
+            &["client@example.test"],
+            &["ada@example.test"],
+            Some(alias),
+            true,
+        )
+        .await;
+        assert_eq!(found.account_id, inbox, "the alias is in the same account");
+        assert_eq!(found.identity.email, alias);
+        assert_eq!(found.offer, None);
+    }
+
+    #[tokio::test]
+    async fn a_note_only_to_my_own_addresses_stays_answered_from_the_mailbox() {
+        let (_temp, store, inbox, forwarded) = forwarded_accounts().await;
+        declare_route(&store, &inbox, &forwarded, "me@qq.test").await;
+
+        // Written from QQ to my own Gmail address only, and delivered there:
+        // every recipient is mine, so this is not mail written to somebody
+        // else. It stays ordinary received mail, answered from the mailbox.
+        let found = pick(
+            &store,
+            &inbox,
+            &["ada@example.test"],
+            &["ada@example.test"],
+            Some("me@qq.test"),
+            true,
+        )
+        .await;
+        assert_eq!(found.account_id, inbox);
+        assert_eq!(found.identity.email, "ada@example.test");
+    }
+
+    #[tokio::test]
+    async fn a_follow_up_from_a_declared_pair_goes_to_the_original_recipients() {
+        let (_temp, store, inbox, forwarded) = forwarded_accounts().await;
+        declare_route(&store, &inbox, &forwarded, "me@qq.test").await;
+
+        // With the draft going out from QQ, the reply goes to whom the mail
+        // was written, not back to the person's own QQ address.
+        let (to, cc) = reply_all(
+            &store,
+            &inbox,
+            "me@qq.test",
+            &["client@example.test"],
+            &["ada@example.test"],
+        )
+        .await;
+        assert_eq!(to, ["client@example.test"]);
+        assert!(cc.is_empty(), "{cc:?}");
     }
 }

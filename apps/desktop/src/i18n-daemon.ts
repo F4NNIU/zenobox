@@ -78,6 +78,14 @@ const PATTERNS: [RegExp, (match: RegExpExecArray) => string][] = [
   [/^Set aside or bring back (1 message|\d+ messages)$/, (m) => t("Set aside or bring back {messages}", { messages: messages(m[1]) })],
   [/^Snooze (1 message|\d+ messages)$/, (m) => t("Snooze {messages}", { messages: messages(m[1]) })],
   [/^Set reminders on (1 message|\d+ messages)$/, (m) => t("Set reminders on {messages}", { messages: messages(m[1]) })],
+  // A suggested signature (ADR-0021, amended): the addresses as written.
+  [/^New signature “(.*)”, the default for (.+)$/, (m) => t("New signature “{name}”, the default for {addresses}", { name: m[1], addresses: m[2] })],
+  [/^New signature “(.*)”$/, (m) => t("New signature “{name}”", { name: m[1] })],
+  [/^Change your signature “(.*)”, the default for (.+)$/, (m) => t("Change your signature “{name}”, the default for {addresses}", { name: m[1], addresses: m[2] })],
+  [/^Change your signature “(.*)”$/, (m) => t("Change your signature “{name}”", { name: m[1] })],
+  [/^Delete your signature “(.*)”$/, (m) => t("Delete your signature “{name}”", { name: m[1] })],
+  [/^Use “(.*)” for (.+)$/, (m) => t("Use “{name}” for {addresses}", { name: m[1], addresses: m[2] })],
+  [/^No signature for (.+)$/, (m) => t("No signature for {addresses}", { addresses: m[1] })],
 ];
 
 function done(text: string): string {
@@ -191,6 +199,8 @@ const ERRORS: [RegExp, (match: RegExpExecArray) => string][] = [
   [/^(.+) offers no contacts server that Regards can use$/, (m) => t("{provider} offers no contacts server that Regards can use", { provider: m[1] })],
   [/^the contacts server answered with an error \((\d+)\)$/, (m) => t("the contacts server answered with an error ({status})", { status: m[1] })],
   [/^a contacts file is limited to (\d+) MB$/, (m) => t("a contacts file is limited to {size} MB", { size: m[1] })],
+  // Folders the account lacked.
+  [/^there is a folder named “(.+)” already, which cannot be used$/, (m) => t("there is a folder named “{name}” already, which cannot be used", { name: m[1] })],
   // Files the person chose: what the system said stays in its own words.
   [/^cannot open the file: (.*)$/s, (m) => t("cannot open the file: {problem}", { problem: m[1] })],
   [/^cannot read the file: (.*)$/s, (m) => t("cannot read the file: {problem}", { problem: m[1] })],

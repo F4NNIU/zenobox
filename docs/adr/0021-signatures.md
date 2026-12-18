@@ -45,13 +45,38 @@ The owner asked for the same, and approved a prototype of it (alongside ADR-0020
    - `identity.save` takes `signature_id` in place of the signature text;
    - identity results keep a read-only `signature` field: the default's text, so the composer and the daemon swap as before.
 
-   Agents don't manage signatures. Their drafts get the default, as the person's do.
+   Agents don't manage signatures. Their drafts get the default, as the person's do. (Since 2026-12-17 they may read and suggest them: see the second amendment.)
 8. **Where it shows:**
-   - **Settings › Composer › Signatures:**
+   - **Settings › Signatures** (under Composer until 2026-12-17; see the amendment below):
      - *Default signatures*, with one choice per address;
      - *All signatures*, with one row per signature, each opening its editor (name, text, *Delete*, *Save*);
      - *New signature* at the top right.
    - **Settings › Accounts › Addresses** keeps the name and address, without the signature text.
+
+## Amendment (2026-12-17)
+
+Signatures were hard to find two clicks deep under Composer. They now have their own row in Settings, and Ctrl+K finds them by name. The page lists each account with its addresses and the signature each adds, then every signature, as Spark lays out its settings lists. The editor ticks the addresses a signature is the default for, and takes pasted HTML. The composer's signature menu ends with *New signature…* and *Edit signatures…*, and a small bar on the signature in the message switches it (§5). Formatted signatures came with PR #252, in place of §6.
+
+## Amendment: agents suggest signatures (2026-12-17)
+
+Agents may now help with signatures, as they do with a voice ([ADR-0020](0020-voice-and-notes.md)). This replaces the last line of §7.
+
+- **Reading** (`signature.list`, *Read*): an agent sees the addresses of the accounts open to it, each with the signature it starts with, and only the signatures those addresses use. Any other signature is not there for it.
+- **Suggesting** (`signature.suggest`, *Triage*): a new signature, a change, a deletion, or which signature addresses start with (none for no signature). From an agent it **always waits** for the person, as a `signature` hold (migration `0057_signature_holds.sql`). Its HTML is sanitised and its addresses checked before it waits, so the person sees what would be kept. Every account it touches must allow triage.
+- **The person decides:** the suggestion shows beside the signature it replaces, as it will look in a message. They may change its name, text and addresses before approving (`hold.approve` takes the edited `signature`). Nothing changes before they approve.
+- `signature.save` and `signature.remove` stay `ui` only.
+- **Tools:** `signatures` and `suggest_signature` in the CLI and MCP server. The skill tells agents that drafts get the signature by themselves.
+
+## Amendment: laid-out signatures (2026-12-17)
+
+The owner wants signatures that look professional, as signature makers lay them out: a round logo beside the text, a coloured line between, links in a brand colour without underline. Written HTML (`sanitize_outgoing`, `sanitize_signature`) now keeps, each checked strictly:
+- **Tables:** a width, collapsed borders.
+- **Cells:** a width, alignment, padding up to 48 px, a solid line along a side, a background.
+- **Pictures:** rounded corners.
+- **Links:** a colour, and no underline.
+- **Text:** sizes from 10 to 32 px, letter spacing, capitals.
+
+The app's CSP allows no inline styles, so the editor marks them with `data-` attributes, like colours (`mailLayout.ts`). It shows them through rules it adds to a style sheet of its own, for the values in use. A table that came without lines (`border` absent or `0`) is laid out: it goes out without lines, and while writing only a faint outline shows where it ends. A table made in the composer keeps its lines. Paragraphs in cells go out without margins, as the composer shows them.
 
 ## Alternatives considered
 
