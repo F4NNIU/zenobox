@@ -3674,10 +3674,7 @@ button.list-title:hover {
   flex: 1;
 }
 
-/* As tall as the message once its page says so (ReadingPane); until then, a little.
-   Hidden until that page has rendered: an unloaded frame paints white (WebKit),
-   which flashes before a darkened message. Shown in ReadingPane on load or on
-   the page's own height message. */
+/* As tall as the message once its page says so (ReadingPane); until then, a little. */
 .html-body {
   display: block;
   width: 100%;
@@ -3685,11 +3682,6 @@ button.list-title:hover {
   border: 0;
   border-radius: var(--radius-sm);
   background: #fff;
-  opacity: 0;
-}
-
-.html-body.shown {
-  opacity: 1;
 }
 
 /* Find in this message: at the top of the pane while it scrolls. */
