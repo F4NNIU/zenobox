@@ -2,11 +2,11 @@
 // A message card in a conversation: its head folds it (#364), the only one
 // too (#400), except on its own controls; a chevron shows its From/To/Cc/Date
 // and its own subject (#346).
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MessageDetail, MessageSummary, ThreadEntry } from "./accounts";
 
-vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(() => Promise.resolve(null)) }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(() => Promise.resolve(null)), convertFileSrc: (path: string) => path }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
 // Light or dark: jsdom answers neither.
 window.matchMedia ??= ((query: string) => ({
@@ -157,5 +157,53 @@ describe("a folded card", () => {
     expect(line.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(line);
     expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The reading frame must not paint its blank white page before the message's
+// own page is up (dark theme flash). It starts hidden and is shown only when
+// that page reports its height, or fires load when it has no script.
+describe("an HTML card's frame", () => {
+  const htmlDetail: MessageDetail = { ...detail, has_html: true };
+  const frameCard = () =>
+    render(
+      <ThreadMessage
+        entry={entry}
+        accountId="a"
+        detail={{ state: "ready", detail: htmlDetail }}
+        expanded
+        otherFolder={false}
+        onToggle={() => {}}
+        actionsFor={() => []}
+        onPalette={() => {}}
+      />,
+    );
+
+  it("starts hidden and is shown when the page reports its height", () => {
+    const { container } = frameCard();
+    const frame = container.querySelector("iframe.html-body") as HTMLIFrameElement;
+    expect(frame).not.toBeNull();
+    expect(frame.classList.contains("shown")).toBe(false);
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { data: { regardsMailHeight: 240 }, source: frame.contentWindow }));
+    });
+    expect(frame.classList.contains("shown")).toBe(true);
+  });
+
+  it("is shown by load too, for a page with no script", () => {
+    const { container } = frameCard();
+    const frame = container.querySelector("iframe.html-body") as HTMLIFrameElement;
+    expect(frame.classList.contains("shown")).toBe(false);
+    fireEvent.load(frame);
+    expect(frame.classList.contains("shown")).toBe(true);
+  });
+
+  it("ignores a height from another frame", () => {
+    const { container } = frameCard();
+    const frame = container.querySelector("iframe.html-body") as HTMLIFrameElement;
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { data: { regardsMailHeight: 240 }, source: window }));
+    });
+    expect(frame.classList.contains("shown")).toBe(false);
   });
 });
