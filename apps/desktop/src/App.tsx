@@ -116,6 +116,7 @@ import { useSidebarPrefs } from "./sidebar-prefs";
 import { type TimeOption, presets, reminderPresets, sendPresets, snoozeAlert, snoozeMessages, timeHint, timeOptionEntry } from "./snooze";
 import { TYPED_TIME_HINT, typedTimeEntries } from "./typedTime";
 import { ACCOUNT_COLOURS, COLOUR_NAMES, accountLabel, getPrefs, setPrefs, usePrefs, zoomStep } from "./prefs";
+import { reorderAccounts } from "./accountOrder";
 import { useChanges } from "./changes";
 import { applyTheme } from "./theme";
 import { TimePicker } from "./TimePicker";
@@ -1125,7 +1126,15 @@ export function App() {
   const writeTo = (person: Person, accountId: string) =>
     startDraft(
       newDraft(accountId).then((draft) =>
-        saveDraft({ id: draft.id, to: [person], cc: [], bcc: [], subject: "", body: "", html: null }),
+        saveDraft({
+          id: draft.id,
+          to: [person],
+          cc: draft.cc,
+          bcc: draft.bcc,
+          subject: draft.subject,
+          body: draft.body,
+          html: draft.html,
+        }),
       ),
       "full",
     );
@@ -2319,6 +2328,9 @@ export function App() {
     onNewFolder: (accountId: string) => newFolder(accountId, null),
     onCopyAddress: (address: string) => {
       navigator.clipboard?.writeText(address).then(() => setSaid(t("Copied {address}", { address })), failed);
+    },
+    onReorderAccounts: (ids: string[]) => {
+      reorderAccounts(ids).catch(failed);
     },
     saved: {
       searches: savedSearches,
