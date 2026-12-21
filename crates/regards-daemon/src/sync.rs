@@ -66,6 +66,8 @@ pub(crate) struct Tracker {
     unreadable: Mutex<HashMap<i64, (u32, BTreeSet<u32>)>>,
     /// Mailboxes whose missing mail was looked for in this daemon run.
     looked_for_missing: Mutex<std::collections::HashSet<i64>>,
+    /// One lock per mailbox: see [`Tracker::hold_folder`].
+    folders: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 impl Tracker {
@@ -75,7 +77,26 @@ impl Tracker {
             feed,
             unreadable: Mutex::default(),
             looked_for_missing: Mutex::default(),
+            folders: Mutex::default(),
         }
+    }
+
+    /// Wait until no one else works on `mailbox_id`, and keep it until the
+    /// guard is dropped: one sync of a folder at a time (push, Check for mail,
+    /// the queue and the outbox each sync folders), and no sync while the
+    /// queue sends a change to it (#502). Two syncs at once both stored what
+    /// had come in, and both told of it. A sync that read the flags before
+    /// the queue sent a change, and saved them once the change was done
+    /// (nothing pending left to put back over them), undid it here.
+    pub(crate) async fn hold_folder(&self, mailbox_id: i64) -> tokio::sync::OwnedMutexGuard<()> {
+        let lock = Arc::clone(
+            self.folders
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .entry(mailbox_id)
+                .or_default(),
+        );
+        lock.lock_owned().await
     }
 
     pub(crate) fn get(&self, account_id: &str) -> SyncState {
@@ -443,18 +464,27 @@ const HEAL_FETCH: usize = 200;
 /// Rows go only once the server says a message is gone, so nothing removed
 /// here comes back. The newest `limit`, ascending; not those in `skip`,
 /// which stayed unreadable.
+///
+/// Only below `below`, where this sync's look at new mail ended: mail that
+/// came in after it (while this sync fetched, between its FETCH and its
+/// UID SEARCH) is the next sync's new mail. Fetched here, it was stored as
+/// mail come in long ago: never told of, nor sorted by the rules.
 fn missing_uids(
     present: &BTreeSet<u32>,
     known: &BTreeSet<u32>,
     fetched: &BTreeSet<u32>,
     skip: &BTreeSet<u32>,
+    below: u32,
     limit: usize,
 ) -> Vec<u32> {
     let Some(&oldest) = known.first() else {
         return Vec::new();
     };
+    if below <= oldest {
+        return Vec::new();
+    }
     let mut missing: Vec<u32> = present
-        .range(oldest..)
+        .range(oldest..below)
         .rev()
         .filter(|uid| !known.contains(uid) && !fetched.contains(uid) && !skip.contains(uid))
         .take(limit)
@@ -477,6 +507,12 @@ pub(crate) async fn sync_mailbox(
     mailbox: &Mailbox,
 ) -> Result<Changes, SyncError> {
     let mailbox_id = mailbox.id;
+    let _held = state.sync.hold_folder(mailbox_id).await;
+    // As the sync before this one left it: the caller's copy may be older.
+    let Some(mailbox) = state.store.read(move |conn| mailboxes::get(conn, mailbox_id)).await? else {
+        return Ok(Changes::default());
+    };
+    let mailbox = &mailbox;
     let known_uids = state.store.read(move |conn| messages::uids(conn, mailbox_id)).await?;
     let stored = Stored {
         uid_validity: mailbox.uid_validity.map(|v| v as u32),
@@ -599,7 +635,19 @@ pub(crate) async fn sync_mailbox(
         }
         let fetched: BTreeSet<u32> = new.iter().chain(&moved_here).map(|m| m.uid).collect();
         let skip = state.sync.unreadable(mailbox_id, selected.uid_validity);
-        let missing = missing_uids(&present, &known, &fetched, &skip, HEAL_FETCH);
+        // Where the next sync starts looking for new mail (the sync point
+        // below): the UIDNEXT this one's SELECT gave, or past the newest UID
+        // it fetched or had.
+        let below = next_uid(
+            selected.uid_next,
+            new.iter()
+                .chain(&moved_here)
+                .map(|m| m.uid)
+                .chain(known.last().copied())
+                .max(),
+        )
+        .unwrap_or(u32::MAX);
+        let missing = missing_uids(&present, &known, &fetched, &skip, below, HEAL_FETCH);
         if !missing.is_empty() {
             let got = session
                 .fetch_headers(MessageSet::Uids(crate::backfill::uid_set(&missing)))
@@ -697,6 +745,14 @@ pub(crate) async fn sync_mailbox(
             } else {
                 Default::default()
             };
+            // What this sync stores for the first time. A row there already
+            // (stored by a sync that ran meanwhile, or moved here with its
+            // new UID) was told of then, or is no news.
+            let fresh = if tell.is_some() {
+                messages::not_stored(tx, mailbox_id, &new_uids)?
+            } else {
+                Vec::new()
+            };
             let added = messages::upsert(tx, mailbox_id, &records)?;
             let flagged = messages::apply_flags(tx, mailbox_id, &flag_changes)?;
             let removed = messages::delete_uids(tx, mailbox_id, &removed)?;
@@ -711,9 +767,9 @@ pub(crate) async fn sync_mailbox(
                 to_wake.extend(crate::rules::apply_new(tx, mailbox_id, &new_uids, &held, now)?);
             }
             if let Some(account_id) = &tell
-                && added > 0
+                && !fresh.is_empty()
             {
-                regards_store::arrivals::add(tx, mailbox_id, account_id, &new_uids, now)?;
+                regards_store::arrivals::add(tx, mailbox_id, account_id, &fresh, now)?;
             }
             // New mail (not a first look at the folder) from someone else ends
             // the snooze of its conversation.
@@ -830,10 +886,10 @@ mod tests {
         // …and the deletion check finds 4 missing and fetches it.
         let (present, known) = (uids(&[1, 2, 3, 4]), uids(&[1, 2, 3]));
         let none = BTreeSet::new();
-        assert_eq!(missing_uids(&present, &known, &none, &none, 200), vec![4]);
+        assert_eq!(missing_uids(&present, &known, &none, &none, 5, 200), vec![4]);
         // Once it stayed unreadable, not again until the daemon restarts.
         assert_eq!(
-            missing_uids(&present, &known, &none, &uids(&[4]), 200),
+            missing_uids(&present, &known, &none, &uids(&[4]), 5, 200),
             Vec::<u32>::new()
         );
         // A server whose UIDNEXT says less than it gave (#353) is not asked for them twice.
@@ -847,14 +903,41 @@ mod tests {
         let known = uids(&[5, 6, 8]);
         let none = BTreeSet::new();
         // 1 to 4 are older than what is stored: the backfill's, not missing.
-        assert_eq!(missing_uids(&present, &known, &none, &none, 200), vec![7, 9, 10]);
+        assert_eq!(missing_uids(&present, &known, &none, &none, 11, 200), vec![7, 9, 10]);
         // What this sync fetched already is not fetched twice.
-        assert_eq!(missing_uids(&present, &known, &uids(&[10]), &none, 200), vec![7, 9]);
+        assert_eq!(missing_uids(&present, &known, &uids(&[10]), &none, 11, 200), vec![7, 9]);
         // A bounded batch, the newest first.
-        assert_eq!(missing_uids(&present, &known, &none, &none, 2), vec![9, 10]);
+        assert_eq!(missing_uids(&present, &known, &none, &none, 11, 2), vec![9, 10]);
         // Nothing stored (a first sync, a reset): nothing is missing.
         assert_eq!(
-            missing_uids(&present, &BTreeSet::new(), &none, &none, 200),
+            missing_uids(&present, &BTreeSet::new(), &none, &none, 11, 200),
+            Vec::<u32>::new()
+        );
+    }
+
+    // #502: mail that came in while a sync fetched (after its FETCH, before
+    // its UID SEARCH) was fetched as missing, stored as mail come in long
+    // ago, and never told of: the next sync found nothing new.
+    #[test]
+    fn mail_that_comes_in_during_a_sync_is_left_for_the_next_one_as_new_mail() {
+        // 1 to 3 stored; the SELECT said UIDNEXT 5 and the FETCH of 4:* gave 4;
+        // 5 and 6 came in before the UID SEARCH listed the folder.
+        let present = uids(&[1, 2, 3, 4, 5, 6]);
+        let none = BTreeSet::new();
+        let below = next_uid(Some(5), Some(4)).unwrap();
+        assert_eq!(below, 5, "where the next sync starts");
+        assert_eq!(
+            missing_uids(&present, &uids(&[1, 2, 3]), &uids(&[4]), &none, below, 200),
+            Vec::<u32>::new()
+        );
+        // A message an earlier sync could not read is still fetched again.
+        assert_eq!(
+            missing_uids(&present, &uids(&[1, 3]), &uids(&[4]), &none, below, 200),
+            vec![2]
+        );
+        // Nothing below the oldest stored message: nothing to look for.
+        assert_eq!(
+            missing_uids(&present, &uids(&[5, 6]), &none, &none, 4, 200),
             Vec::<u32>::new()
         );
     }
@@ -878,6 +961,27 @@ mod tests {
         tracker.note_unreadable(1, 8, [2]);
         assert_eq!(tracker.unreadable(1, 8), uids(&[2]));
         assert_eq!(tracker.unreadable(1, 7), BTreeSet::new());
+    }
+
+    // #502: two syncs of one folder at once both told of what had come in.
+    #[tokio::test]
+    async fn a_folder_is_worked_on_by_one_at_a_time_others_meanwhile() {
+        use std::time::Duration;
+        let tracker = Arc::new(Tracker::new(Arc::new(Feed::new(0))));
+        let first = tracker.hold_folder(1).await;
+        // Another folder is free.
+        let other = tokio::time::timeout(Duration::from_secs(1), tracker.hold_folder(2)).await;
+        assert!(other.is_ok(), "another folder waits for nothing");
+        // The same folder waits until the first lets it go, then has it.
+        let waiting = tokio::spawn({
+            let tracker = Arc::clone(&tracker);
+            async move { tracker.hold_folder(1).await }
+        });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(!waiting.is_finished(), "the same folder waits");
+        drop(first);
+        let second = tokio::time::timeout(Duration::from_secs(1), waiting).await;
+        assert!(second.is_ok(), "free again once let go");
     }
 
     #[test]
