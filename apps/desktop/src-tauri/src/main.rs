@@ -1790,6 +1790,7 @@ async fn draft_reply(
                 message_id,
                 all,
                 utc_offset_minutes,
+                markdown: None,
             },
         )
         .await
@@ -1809,6 +1810,7 @@ async fn draft_forward(
             DraftForwardParams {
                 id: message_id,
                 utc_offset_minutes,
+                markdown: None,
             },
         )
         .await
