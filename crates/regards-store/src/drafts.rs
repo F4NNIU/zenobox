@@ -47,6 +47,9 @@ pub struct Draft {
     pub offer_identity_id: Option<i64>,
     /// What happened to the automatic copies on this draft.
     pub auto_copy: AutoCopyState,
+    /// What it was made of, when it was made (ADR-0023 §5), as JSON; the
+    /// daemon reads it.
+    pub parts: Option<String>,
 }
 
 /// What a draft says; everything but its id and times.
@@ -66,6 +69,8 @@ pub struct Content {
     pub offer_identity_id: Option<i64>,
     /// Its formatted version, `body` being the plain one; none for plain text.
     pub html: Option<String>,
+    /// What it is made of ([`Draft::parts`]).
+    pub parts: Option<String>,
 }
 
 /// A new draft. It gets the account's automatic Cc or Bcc, if it has one
@@ -80,8 +85,8 @@ pub fn create(tx: &Transaction<'_>, account_id: &str, content: &Content, now: i6
     };
     tx.execute(
         "INSERT INTO drafts (account_id, to_json, cc_json, bcc_json, subject, body, in_reply_to, references_json, \
-         replying_to, created_at, updated_at, identity_id, html, offer_identity_id, auto_copy_json) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11, ?12, ?13, ?14)",
+         replying_to, created_at, updated_at, identity_id, html, offer_identity_id, auto_copy_json, parts) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11, ?12, ?13, ?14, ?15)",
         params![
             account_id,
             json(&content.to),
@@ -97,6 +102,7 @@ pub fn create(tx: &Transaction<'_>, account_id: &str, content: &Content, now: i6
             content.html,
             content.offer_identity_id,
             state_json(&state),
+            content.parts,
         ],
     )?;
     Ok(tx.last_insert_rowid())
@@ -275,7 +281,7 @@ pub fn is_threaded_forward(conn: &Connection, id: i64) -> Result<bool, StoreErro
 const COLUMNS: &str = "d.id, d.account_id, d.to_json, d.cc_json, d.bcc_json, d.subject, d.body, d.in_reply_to, \
     d.references_json, d.replying_to, d.created_at, d.updated_at, \
     EXISTS (SELECT 1 FROM outbox o WHERE o.draft_id = d.id), d.html, d.identity_id, d.offer_identity_id, \
-    d.auto_copy_json";
+    d.auto_copy_json, d.parts";
 
 pub fn get(conn: &Connection, id: i64) -> Result<Option<Draft>, StoreError> {
     conn.query_row(
@@ -343,6 +349,8 @@ pub struct Attachment {
     pub size: u64,
     /// An image in the text, which the HTML refers to as `cid:`.
     pub content_id: Option<String>,
+    /// Added by an agent: where from, as JSON the daemon reads (ADR-0023 §9).
+    pub agent_origin: Option<String>,
 }
 
 /// Attach a stored blob. Refused while the draft is being sent.
@@ -354,7 +362,7 @@ pub fn attach(
     mime: &str,
     size: u64,
 ) -> Result<i64, StoreError> {
-    attach_as(tx, draft_id, blob_hash, name, mime, size, None)
+    attach_as(tx, draft_id, (blob_hash, name, mime, size), None, None)
 }
 
 /// [`attach`] an image for the draft's text, by its Content-ID.
@@ -364,24 +372,65 @@ pub fn attach_inline(
     file: (&str, &str, &str, u64),
     content_id: &str,
 ) -> Result<i64, StoreError> {
-    let (blob_hash, name, mime, size) = file;
-    attach_as(tx, draft_id, blob_hash, name, mime, size, Some(content_id))
+    attach_as(tx, draft_id, file, Some(content_id), None)
+}
+
+/// [`attach`] a file an agent added (ADR-0023 §9), `origin` saying where
+/// from (JSON, which the daemon reads). `uploaded`: the agent sent its
+/// bytes, which count towards the draft's [`agent_uploaded`] bytes.
+pub fn attach_by_agent(
+    tx: &Transaction<'_>,
+    draft_id: i64,
+    file: (&str, &str, &str, u64),
+    origin: &str,
+    uploaded: bool,
+) -> Result<i64, StoreError> {
+    let id = attach_as(tx, draft_id, file, None, Some(origin))?;
+    if uploaded {
+        tx.execute(
+            "UPDATE drafts SET agent_upload_bytes = agent_upload_bytes + ?2 WHERE id = ?1",
+            params![draft_id, file.3 as i64],
+        )?;
+    }
+    Ok(id)
+}
+
+/// The bytes agents have uploaded to a draft, files taken off since
+/// included; `None` if there is no such draft.
+pub fn agent_uploaded(conn: &Connection, draft_id: i64) -> Result<Option<u64>, StoreError> {
+    Ok(conn
+        .query_row(
+            "SELECT agent_upload_bytes FROM drafts WHERE id = ?1",
+            [draft_id],
+            |row| row.get::<_, i64>(0),
+        )
+        .optional()?
+        .map(|bytes| bytes as u64))
+}
+
+/// Whether a file an agent added is on the draft: then its send waits for
+/// the person, and it is not copied to the server's Drafts folder.
+pub fn has_agent_files(conn: &Connection, draft_id: i64) -> Result<bool, StoreError> {
+    Ok(conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM draft_attachments WHERE draft_id = ?1 AND agent_origin IS NOT NULL)",
+        [draft_id],
+        |row| row.get(0),
+    )?)
 }
 
 fn attach_as(
     tx: &Transaction<'_>,
     draft_id: i64,
-    blob_hash: &str,
-    name: &str,
-    mime: &str,
-    size: u64,
+    file: (&str, &str, &str, u64),
     content_id: Option<&str>,
+    agent_origin: Option<&str>,
 ) -> Result<i64, StoreError> {
+    let (blob_hash, name, mime, size) = file;
     editable(tx, draft_id)?;
     tx.execute(
-        "INSERT INTO draft_attachments (draft_id, blob_hash, name, mime, size, content_id, added_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, CAST(unixepoch('subsec') * 1000 AS INTEGER))",
-        params![draft_id, blob_hash, name, mime, size as i64, content_id],
+        "INSERT INTO draft_attachments (draft_id, blob_hash, name, mime, size, content_id, agent_origin, added_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+        params![draft_id, blob_hash, name, mime, size as i64, content_id, agent_origin],
     )?;
     tx.execute(
         "UPDATE drafts SET updated_at = updated_at + 1 WHERE id = ?1",
@@ -439,7 +488,8 @@ pub fn drop_unused_images(
 /// A draft's files, in the order they were attached.
 pub fn attachments(conn: &Connection, draft_id: i64) -> Result<Vec<Attachment>, StoreError> {
     let mut statement = conn.prepare_cached(
-        "SELECT id, blob_hash, name, mime, size, content_id FROM draft_attachments WHERE draft_id = ?1 ORDER BY id",
+        "SELECT id, blob_hash, name, mime, size, content_id, agent_origin FROM draft_attachments \
+         WHERE draft_id = ?1 ORDER BY id",
     )?;
     let rows = statement
         .query_map([draft_id], |row| {
@@ -450,6 +500,7 @@ pub fn attachments(conn: &Connection, draft_id: i64) -> Result<Vec<Attachment>, 
                 mime: row.get(3)?,
                 size: row.get::<_, i64>(4)? as u64,
                 content_id: row.get(5)?,
+                agent_origin: row.get(6)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -490,6 +541,7 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Result<Draft, StoreError>> {
                 None => AutoCopyState::default(),
                 Some(text) => from_json(&text)?,
             },
+            parts: row.get(17)?,
         })
     };
     Ok(parse())

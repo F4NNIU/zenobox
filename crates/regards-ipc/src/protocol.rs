@@ -1,4 +1,4 @@
-//! JSON-RPC 2.0 messages and the typed Regards methods.
+//! JSON-RPC 2.0 messages and the typed Zenobox methods.
 
 use crate::token::UiToken;
 pub use regards_core::agents::Access as AgentAccess;
@@ -31,7 +31,7 @@ pub mod methods {
     pub const DAEMON_HEALTH: &str = "daemon.health";
     /// Ask the daemon to stop.
     pub const DAEMON_SHUTDOWN: &str = "daemon.shutdown";
-    /// Remove everything Regards keeps on this computer (Support): every
+    /// Remove everything Zenobox keeps on this computer (Support): every
     /// credential at once, then the daemon stops and its files go once
     /// nothing holds them ([`DaemonEraseParams`] → [`DaemonErased`]). `ui` only.
     pub const DAEMON_ERASE: &str = "daemon.erase";
@@ -108,7 +108,7 @@ pub mod methods {
     pub const MESSAGE_LIST: &str = "message.list";
     /// One message with its body, downloading it if needed. `ui` only for now.
     pub const MESSAGE_GET: &str = "message.get";
-    /// The stored message a `regards://message-id/…` link names, by its
+    /// The stored message a `zenobox://message-id/…` link names, by its
     /// Message-ID ([`MessageLocateParams`] → [`MessageLocateResult`]). `ui` only.
     pub const MESSAGE_LOCATE: &str = "message.locate";
     /// The invitation a message carries (iMIP), if it carries one
@@ -238,11 +238,35 @@ pub mod methods {
     pub const DRAFT_LIST: &str = "draft.list";
     /// Save what the draft says (autosave). Refused while it is being sent.
     pub const DRAFT_UPDATE: &str = "draft.update";
+    /// Change only the fields given (ADR-0023 §6): its words as Markdown, the
+    /// signature and the quote below them kept as they are.
+    pub const DRAFT_REVISE: &str = "draft.revise";
     pub const DRAFT_DELETE: &str = "draft.delete";
     /// Attach a file the user chose, by path; the daemon reads and keeps it. `ui`
     /// only: an agent must never make the daemon read and send local files.
     pub const DRAFT_ATTACH_FILE: &str = "draft.attach_file";
+    /// Take a file off a draft. An agent may take off only a file an agent
+    /// added (ADR-0023 §8).
     pub const DRAFT_DETACH: &str = "draft.detach";
+    /// Add a file to a draft by its bytes ([`DraftAddFileParams`] →
+    /// [`DraftAddFileResult`]), in parts of at most [`MAX_FILE_PART`]: the
+    /// last part attaches it (ADR-0023 §8). The daemon opens no path: the
+    /// caller read the file. A file an agent adds holds the send (§9).
+    ///
+    /// [`MAX_FILE_PART`]: super::MAX_FILE_PART
+    pub const DRAFT_ADD_FILE: &str = "draft.add_file";
+    /// Copy a stored message's file onto a draft, as a forward does
+    /// ([`DraftCopyFileParams`] → [`DraftView`]). The message and the draft
+    /// are of the same account.
+    pub const DRAFT_COPY_FILE: &str = "draft.copy_file";
+    /// A draft's formatted version as the message it would send shows it
+    /// ([`DraftHtmlParams`] → [`MessageHtml`]): built as sending builds it,
+    /// then rendered as [`MESSAGE_HTML`] renders received mail. For the card
+    /// on which the person approves an agent's send (ADR-0023 §11). `ui` only.
+    ///
+    /// [`DraftHtmlParams`]: super::DraftHtmlParams
+    /// [`MessageHtml`]: super::MessageHtml
+    pub const DRAFT_HTML: &str = "draft.html";
     /// An account's identities: the names and addresses it sends as, each with
     /// its signature, the default first. `ui` only.
     pub const IDENTITY_LIST: &str = "identity.list";
@@ -513,7 +537,7 @@ pub mod notifications {
 }
 
 /// Error codes. Negative values in -32768..=-32000 are reserved by JSON-RPC;
-/// Regards-specific codes use -32000..=-32099.
+/// Zenobox-specific codes use -32000..=-32099.
 pub mod codes {
     pub const PARSE_ERROR: i32 = -32700;
     pub const INVALID_REQUEST: i32 = -32600;
@@ -705,7 +729,7 @@ pub struct HealthResult {
 }
 
 /// Result of [`methods::DAEMON_WAITING`]: after quitting, these wait until
-/// Regards runs again.
+/// Zenobox runs again.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DaemonWaitingResult {
     /// Messages to go from this computer: scheduled, in their undo time or
@@ -871,7 +895,7 @@ pub struct ServerCheckResult {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DiscoverSource {
-    /// A provider Regards knows, by the address's domain.
+    /// A provider Zenobox knows, by the address's domain.
     Known,
     /// The domain's mail is hosted by a known provider (its MX records), as
     /// with Microsoft 365 or Google Workspace.
@@ -881,7 +905,7 @@ pub enum DiscoverSource {
     /// The settings file the domain publishes (autoconfig), and the servers
     /// answered.
     File,
-    /// Thunderbird's database of providers, shipped with Regards, by the
+    /// Thunderbird's database of providers, shipped with Zenobox, by the
     /// domain or its MX host names; the servers answered.
     Database,
     /// The usual names on the domain (`imap.`, `mail.`, `smtp.`), which answered.
@@ -901,7 +925,7 @@ pub struct DiscoverResult {
     pub provider_name: Option<String>,
     pub imap: Option<ServerSettings>,
     pub smtp: Option<ServerSettings>,
-    /// The provider's OAuth sign-in, if Regards knows one (offer it when
+    /// The provider's OAuth sign-in, if Zenobox knows one (offer it when
     /// `account.oauth_providers` has it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oauth: Option<Provider>,
@@ -1348,13 +1372,13 @@ pub struct MailboxRolesResult {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MailboxRoleView {
     pub role: Role,
-    /// The folder Regards files that mail in (for Archive on Gmail, All
+    /// The folder Zenobox files that mail in (for Archive on Gmail, All
     /// Mail); `None`: the account has none.
     pub mailbox_id: Option<i64>,
     /// The person chose that folder; `false`: the server marks or names it
-    /// so, or Regards made it.
+    /// so, or Zenobox made it.
     pub chosen: bool,
-    /// The folder Regards files it in when the person chose none: the one
+    /// The folder Zenobox files it in when the person chose none: the one
     /// the server marks or names so. `None`: there is none.
     #[serde(default)]
     pub automatic: Option<i64>,
@@ -1595,8 +1619,8 @@ pub struct MessageDetail {
     #[serde(default)]
     pub images_from_sender: bool,
     pub attachments: Vec<Attachment>,
-    /// A link that opens it in Regards: by its Message-ID
-    /// (`regards://message-id/…`), so it still works once the message has
+    /// A link that opens it in Zenobox: by its Message-ID
+    /// (`zenobox://message-id/…`), so it still works once the message has
     /// moved; by its number without one.
     #[serde(default)]
     pub link: String,
@@ -1620,7 +1644,7 @@ pub struct InvitationView {
     pub me: Option<String>,
     /// How the invitation says the person stands ("needs-action", "accepted"…), lower case.
     pub status: Option<String>,
-    /// What the person answered in Regards to this version of it.
+    /// What the person answered in Zenobox to this version of it.
     pub answered: Option<InvitationAnswer>,
 }
 
@@ -1653,7 +1677,7 @@ pub struct InvitationRespondParams {
 /// Parameters of [`methods::MESSAGE_LOCATE`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MessageLocateParams {
-    /// Without angle brackets, as in a `regards://message-id/…` link (decoded).
+    /// Without angle brackets, as in a `zenobox://message-id/…` link (decoded).
     pub message_id: String,
 }
 
@@ -1698,7 +1722,7 @@ pub struct ThreadEntry {
 pub struct ThreadView {
     pub messages: Vec<ThreadEntry>,
     /// Replies being written in the conversation, not sent yet, oldest
-    /// first. For the Regards app only: agents are not shown them here.
+    /// first. For the Zenobox app only: agents are not shown them here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub drafts: Vec<ThreadDraft>,
 }
@@ -2039,9 +2063,18 @@ pub struct DraftView {
     pub subject: String,
     /// The text; with `html`, its plain-text version.
     pub body: String,
-    /// The formatted version, when it was written with formatting.
+    /// The formatted version, when it was written with formatting. Withheld
+    /// from agents, who get `markdown` and `kept` instead.
     #[serde(default)]
     pub html: Option<String>,
+    /// For an agent (ADR-0023 §7): the words above the signature and the
+    /// quote, as Markdown, what `draft.revise` changes. All of the text
+    /// when the signature or the quote has been changed since it was made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub markdown: Option<String>,
+    /// For an agent: what stays below its words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kept: Option<DraftKept>,
     /// The stored message it answers, if any.
     pub replying_to: Option<i64>,
     /// Unix time in milliseconds.
@@ -2056,6 +2089,20 @@ pub struct DraftView {
     /// never taken on its own — and withheld from agents.
     #[serde(default)]
     pub offer: Option<DraftOffer>,
+}
+
+/// What stays below an agent's words in a draft (ADR-0023 §7).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DraftKept {
+    /// The signature's name, if one is below.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature: Option<String>,
+    /// Who wrote the message quoted below (a reply).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quoting: Option<Person>,
+    /// Who wrote the message forwarded below.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forwarding: Option<Person>,
 }
 
 /// Another account's identity offered to the composer of a draft.
@@ -2078,6 +2125,84 @@ pub struct DraftAttachment {
     /// An image in the text: the draft's HTML refers to it as `cid:<content_id>`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_id: Option<String>,
+    /// Added by an agent, and from where: its draft's send waits for the
+    /// person's approval (ADR-0023 §9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<FileOrigin>,
+}
+
+/// Where a file an agent added to a draft came from (ADR-0023 §10).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum FileOrigin {
+    /// Its bytes, sent by the agent ([`methods::DRAFT_ADD_FILE`]).
+    Upload {
+        /// Where the agent says it read them (a path, say). Never opened,
+        /// nor checked: shown to the person as what the agent said.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        said: Option<String>,
+    },
+    /// A file of a stored message, copied by an agent (a forward, say).
+    Message { message_id: i64 },
+}
+
+/// The most bytes in one part of [`methods::DRAFT_ADD_FILE`]: in base64,
+/// well under the 16 MiB frame.
+pub const MAX_FILE_PART: usize = 8 * 1024 * 1024;
+
+/// Parameters of [`methods::DRAFT_ADD_FILE`]: one part of a file. Parts
+/// come in order, the first at `offset` 0; another file can be sent before
+/// one is done. What is not finished when the connection closes is dropped.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DraftAddFileParams {
+    pub draft_id: i64,
+    /// The file's name, as the recipients will see it.
+    pub name: String,
+    /// The whole file's size in bytes.
+    pub size: u64,
+    /// The whole file's SHA-256, hex: checked once all of it has come.
+    pub sha256: String,
+    /// Where the file came from, as the caller says (a path, say): shown
+    /// to the person and kept in the agents' activity, never opened.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
+    /// Where this part starts in the file.
+    #[serde(default)]
+    pub offset: u64,
+    /// This part's bytes, base64: at most [`MAX_FILE_PART`] of them.
+    pub data: String,
+    /// This part's SHA-256, hex.
+    pub part_sha256: String,
+}
+
+/// What [`methods::DRAFT_ADD_FILE`] gives.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DraftAddFileResult {
+    /// The file's bytes received so far.
+    pub received: u64,
+    /// The draft, once the last part has come and the file is on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft: Option<DraftView>,
+}
+
+/// Parameters of [`methods::DRAFT_COPY_FILE`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DraftCopyFileParams {
+    pub draft_id: i64,
+    /// The stored message the file is in.
+    pub message_id: i64,
+    /// Which of its files, as [`AttachmentRef`] counts them.
+    pub index: u32,
+}
+
+/// Parameters of [`methods::DRAFT_HTML`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DraftHtmlParams {
+    pub id: i64,
+    /// As in [`MessageHtmlParams`]: every web link becomes
+    /// `<link_prefix><percent-encoded URL>`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link_prefix: Option<String>,
 }
 
 /// Parameters of [`methods::DRAFT_ATTACH_IMAGE`]: an image put in the text
@@ -2157,15 +2282,20 @@ pub struct DraftCreateParams {
     pub bcc: Vec<Person>,
     #[serde(default)]
     pub subject: String,
+    /// The text, plain. Not with `markdown`.
     #[serde(default)]
     pub body: String,
     /// Who it is from; the account's default identity when not given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub identity_id: Option<i64>,
+    /// The text as Markdown (ADR-0023), instead of `body`: the daemon makes
+    /// it formatted, the signature below it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub markdown: Option<String>,
 }
 
 /// Parameters of [`methods::DRAFT_REPLY`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DraftReplyParams {
     /// The stored message to answer.
     pub message_id: i64,
@@ -2176,15 +2306,23 @@ pub struct DraftReplyParams {
     /// UTC when omitted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub utc_offset_minutes: Option<i32>,
+    /// What the reply says, as Markdown (ADR-0023): above the signature and
+    /// the quote. None: the reply starts empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub markdown: Option<String>,
 }
 
 /// Parameters of [`methods::DRAFT_FORWARD`]: `{ "id": … }` as a [`MessageRef`], and
 /// optionally the local time's offset from UTC in minutes for its "Date:" line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DraftForwardParams {
     pub id: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub utc_offset_minutes: Option<i32>,
+    /// A note above the forwarded message, as Markdown (ADR-0023), above
+    /// the signature. None: it starts empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub markdown: Option<String>,
 }
 
 /// Names a draft.
@@ -2203,9 +2341,33 @@ pub struct DraftUpdateParams {
     pub subject: String,
     /// The text. Ignored when `html` is given: the daemon derives it.
     pub body: String,
-    /// The formatted version; the daemon sanitises it.
+    /// The formatted version, from the Zenobox app only: an agent's is
+    /// refused, since formatting could hide words from the person who
+    /// approves the message. The daemon sanitises it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub html: Option<String>,
+}
+
+/// Parameters of [`methods::DRAFT_REVISE`]: only what is given changes.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DraftReviseParams {
+    pub id: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<Vec<Person>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cc: Option<Vec<Person>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bcc: Option<Vec<Person>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    /// New words, as Markdown, for those `markdown` in the draft gave: the
+    /// signature and the quote below stay. Blocks said as they were keep
+    /// their formatting exactly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub markdown: Option<String>,
+    /// Refused when the draft changed after this (its `updated_at`, as read).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub if_unchanged_since: Option<i64>,
 }
 
 /// One of the names and addresses an account sends as.
@@ -2603,7 +2765,7 @@ pub struct MemoryParams {
     pub account_id: Option<String>,
 }
 
-/// What Regards knows that helps write to someone (ADR-0020): the person's
+/// What Zenobox knows that helps write to someone (ADR-0020): the person's
 /// own guidance, and facts about the other person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemoryResult {
@@ -2917,7 +3079,7 @@ pub struct DraftSendResult {
     #[serde(default)]
     pub executor: Executor,
     /// It goes from this computer: with `send_at`, the computer must be on,
-    /// with Regards running, at that time. Say so ("your computer must be on
+    /// with Zenobox running, at that time. Say so ("your computer must be on
     /// at 09:00", ADR-0019).
     #[serde(default)]
     pub needs_this_computer: bool,
@@ -3353,7 +3515,7 @@ pub struct ContactsPhotosResult {
 pub enum ContactsFailure {
     /// No server was found for the account: its address is needed.
     NotFound,
-    /// The provider has no CardDAV server Regards can use (Microsoft, Proton …).
+    /// The provider has no CardDAV server Zenobox can use (Microsoft, Proton …).
     NotOffered,
     /// Something other than a CardDAV server answered.
     NotCardDav,
@@ -3744,7 +3906,7 @@ pub enum AccountCheckFailure {
     Connect,
     /// The server's certificate was not accepted.
     Tls,
-    /// The server offers no encryption Regards can use (older kinds only,
+    /// The server offers no encryption Zenobox can use (older kinds only,
     /// such as TLS 1.2 with DHE key exchange).
     NoCommonEncryption,
     Timeout,
