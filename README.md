@@ -59,7 +59,7 @@ npm install
 npm run tauri dev
 ```
 
-`tauri dev` builds the `regards` CLI first. The app starts the daemon from the `regards` program next to its own executable, which is also where installers will put it. Set `REGARDS_DAEMON_BIN` to use a different program.
+`tauri dev` builds the `zenobox` CLI first. The app starts the daemon from the `zenobox` program next to its own executable, which is also where installers will put it. Set `ZENOBOX_DAEMON_BIN` to use a different program.
 
 To work on the interface without a mail server, run `npm run dev` and open <http://localhost:1420/preview.html> in a browser. It shows the app with made-up sample mail, and the actions work on that sample. Add `?accounts=2` for two accounts, `?accounts=0` for the first-run screen, `?theme=dark`, `?layout=single` to open messages in place of the list, `?sidebar=icons` for the folded sidebar, or `?screen=off` or `?screen=hold` for how new senders are shown. The preview is not part of the app build.
 
@@ -68,11 +68,11 @@ Actions in the app change your real mailbox, and "Delete forever" is permanent. 
 ## Try the daemon
 
 ```sh
-regards daemon start      # start it in the background (no-op if it is running)
-regards daemon run        # or run it in the foreground (Ctrl+C to stop)
-regards daemon status     # add --json for machine output
-regards daemon stop
-regards version
+zenobox daemon start      # start it in the background (no-op if it is running)
+zenobox daemon run        # or run it in the foreground (Ctrl+C to stop)
+zenobox daemon status     # add --json for machine output
+zenobox daemon stop
+zenobox version
 ```
 
 A daemon started in the background logs to `logs/daemon.log` in the data directory. The desktop app logs what it could not do, and where it stopped if it ever does, to `logs/app.log` beside it. Neither holds mail, passwords, tokens or addresses, and Settings › Support › export puts both in a file you choose.
@@ -88,23 +88,23 @@ The CLI cannot add accounts: only the app may change accounts and credentials ([
 **Testing against a local server:** to try it against a local test server with its own CA, for example the Dovecot container from [`spikes/imap-trial`](spikes/imap-trial/README.md), point a **debug** build at the CA:
 
 ```sh
-REGARDS_DEV_EXTRA_CA=/path/to/ca.pem REGARDS_DATA_DIR=/tmp/regards-dev npm run tauri dev
+REGARDS_DEV_EXTRA_CA=/path/to/ca.pem ZENOBOX_DATA_DIR=/tmp/zenobox-dev npm run tauri dev
 ```
 
 Release builds ignore `REGARDS_DEV_EXTRA_CA`.
 
-**The desktop app owns the daemon it uses.** Only a daemon the app started itself can give it desktop access ([ADR-0006](docs/adr/0006-local-ipc-and-security.md)). When the app finds a daemon started some other way, for example by `regards daemon run`, it replaces it with its own. Closing the window leaves Regards in the tray (background mode, on by default), so mail keeps arriving and scheduled mail goes out; Quit stops the app and its daemon.
+**The desktop app owns the daemon it uses.** Only a daemon the app started itself can give it desktop access ([ADR-0006](docs/adr/0006-local-ipc-and-security.md)). When the app finds a daemon started some other way, for example by `zenobox daemon run`, it replaces it with its own. Closing the window leaves Regards in the tray (background mode, on by default), so mail keeps arriving and scheduled mail goes out; Quit stops the app and its daemon.
 
-**A development build keeps its own data.** A debug build (`npm run tauri dev`, `cargo run`) uses `Regards-dev` beside the installed app's data directory: `%LOCALAPPDATA%\Regards-dev` on Windows, `~/Library/Application Support/Regards-dev` on macOS, `$XDG_DATA_HOME/Regards-dev` on Linux. So it never opens or migrates the installed app's mail. For a clean start, point it at a throwaway data directory instead:
+**A development build keeps its own data.** A debug build (`npm run tauri dev`, `cargo run`) uses `Zenobox-dev` beside the installed app's data directory: `%LOCALAPPDATA%\Zenobox-dev` on Windows, `~/Library/Application Support/Zenobox-dev` on macOS, `$XDG_DATA_HOME/Zenobox-dev` on Linux. So it never opens or migrates the installed app's mail. For a clean start, point it at a throwaway data directory instead:
 
 ```sh
-REGARDS_DATA_DIR=/tmp/regards-dev regards daemon run      # macOS / Linux
-$env:REGARDS_DATA_DIR="$env:TEMP\regards-dev"; regards daemon run   # Windows PowerShell
+ZENOBOX_DATA_DIR=/tmp/zenobox-dev zenobox daemon run      # macOS / Linux
+$env:ZENOBOX_DATA_DIR="$env:TEMP\zenobox-dev"; zenobox daemon run   # Windows PowerShell
 ```
 
-**It runs beside the installed app.** A debug build of the desktop app is a second app, `app.regards.desktop.dev`, with its own WebView data, and it says "Regards (dev)" in its title and in the tray. It makes `regards://` links its own only while no other program has them, so the installed app keeps its links.
+**It runs beside the installed app.** A debug build of the desktop app is a second app, `app.zenobox.desktop.dev`, with its own WebView data, and it says "Zenobox (dev)" in its title and in the tray. It makes `zenobox://` links its own only while no other program has them, so the installed app keeps its links.
 
-Set `REGARDS_LOG=debug` for verbose daemon logs.
+Set `ZENOBOX_LOG=debug` for verbose daemon logs.
 
 `daemon status` exit codes: `0` running, `3` not running. `daemon run` exits with `4` when another daemon already owns the data directory.
 
